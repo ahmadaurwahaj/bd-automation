@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+:root {
+  --bg:         #edfaf5;
+  --bg-2:       #d4f2e6;
+  --surface:    #f8fefb;
+  --surface-2:  #e2f5ec;
+  --border:     #a8dfc8;
+  --border-strong: #7ec8b0;
+  --fg:         #052a1e;
+  --muted:      #508070;
+  --accent:     #00c9a0;
+  --accent-fg:  #052a1e;
+  --accent-hover: #00b890;
+  --positive:   #00e07a;
+  --negative:   #ff4560;
+  --negative-bg:#fff0f2;
+}
+
+@theme inline {
+  --color-bg:           var(--bg);
+  --color-bg-2:         var(--bg-2);
+  --color-surface:      var(--surface);
+  --color-surface-2:    var(--surface-2);
+  --color-border:       var(--border);
+  --color-border-strong:var(--border-strong);
+  --color-fg:           var(--fg);
+  --color-muted:        var(--muted);
+  --color-accent:       var(--accent);
+  --color-accent-fg:    var(--accent-fg);
+  --color-accent-hover: var(--accent-hover);
+  --color-positive:     var(--positive);
+  --color-negative:     var(--negative);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
+}
+
+/* Reset all border-radius globally */
+*, *::before, *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* Sharp focus ring instead of rounded */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Custom range slider — fader style */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+  border: none !important;
+  padding: 10px 0; /* expand hit area vertically */
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--accent) var(--pct, 0%),
+    var(--bg-2) var(--pct, 0%),
+    var(--bg-2) 100%
+  );
+  border: 2px solid var(--border-strong);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 28px;
+  margin-top: -13px; /* (6px track - 28px thumb) / 2 */
+  background: var(--fg);
+  border: 2px solid var(--accent);
+  cursor: grab;
+  transition: background 0.15s, border-color 0.15s;
+  box-shadow: 0 0 0 1px var(--bg) inset;
+}
+input[type="range"]::-moz-range-track {
+  height: 6px;
+  background: var(--bg-2);
+  border: 2px solid var(--border-strong);
+}
+input[type="range"]::-moz-range-progress {
+  height: 6px;
+  background: var(--accent);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 28px;
+  background: var(--fg);
+  border: 2px solid var(--accent);
+  cursor: grab;
+  border-radius: 0 !important;
+}
+input[type="range"]:hover::-webkit-slider-thumb {
+  background: var(--accent);
+  border-color: var(--accent-fg);
+}
+input[type="range"]:hover::-moz-range-thumb {
+  background: var(--accent);
+  border-color: var(--accent-fg);
+}
+input[type="range"]:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  background: var(--accent);
+}

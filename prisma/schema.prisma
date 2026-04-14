@@ -1,0 +1,384 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────
+// AUTH
+// ─────────────────────────────────────────
+
+model User {
+  id              String        @id @default(cuid())
+  email           String        @unique
+  passwordHash    String
+  anthropicKeyEnc String?       // AES-256-GCM iv:tag:ciphertext
+  keyVerifiedAt   DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  profile         Profile?
+  cvs             CV[]
+  jobs            Job[]
+  contacts        Contact[]
+  followUps       FollowUp[]
+  claudeJobs      ClaudeJob[]
+}
+
+// ─────────────────────────────────────────
+// PROFILE
+// ─────────────────────────────────────────
+
+model Profile {
+  id                      String    @id @default(cuid())
+  userId                  String    @unique
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Personal
+  fullName                String?
+  firstName               String?
+  lastName                String?
+  email                   String?
+  phone                   String?
+  dateOfBirth             String?
+  nationality             String?
+  address                 String?
+  city                    String?
+  postalCode              String?
+  country                 String?   @default("Germany")
+  profilePhotoUrl         String?
+
+  // Online presence
+  linkedinUrl             String?
+  xingUrl                 String?
+  githubUrl               String?
+  portfolioUrl            String?
+  websiteUrl              String?
+
+  // Professional
+  currentRole             String?
+  currentCompany          String?
+  yearsExperience         Int?
+  noticePeriod            String?
+  salaryExpectationMin    Int?
+  salaryExpectationMax    Int?
+  salaryExpectationCurrency String? @default("EUR")
+  availableFrom           String?
+  headline                String?
+  professionalSummary     String?
+  motivationSummary       String?
+
+  // Work authorization
+  workPermit              String?
+  requiresSponsorship     Boolean   @default(false)
+  rightToWork             String?
+
+  // Preferences
+  willingToRelocate       Boolean   @default(false)
+  remotePreference        String?   // remote, hybrid, onsite, flexible
+  preferredContractType   String?   // fulltime, contract, both
+  hasDrivingLicense       Boolean   @default(false)
+  drivingLicenseType      String?   // B, BE, C, etc
+  hasDisability           Boolean   @default(false)
+  genderForForms          String?
+  diversityInfo           String?
+
+  // Skills (arrays)
+  technicalSkills         String[]
+  softSkills              String[]
+  certifications          String[]
+  publications            String[]
+  awards                  String[]
+  volunteerWork           String[]
+  hobbies                 String[]
+
+  // Complex structured data (JSON)
+  languages               Json?
+  // [{ language: string, level: string }]
+  // level: native, fluent, professional, conversational, basic
+
+  education               Json?
+  // [{
+  //   degree: string
+  //   institution: string
+  //   field: string
+  //   startYear: string
+  //   endYear: string
+  //   grade: string
+  //   location: string
+  // }]
+
+  experience              Json?
+  // [{
+  //   title: string
+  //   company: string
+  //   location: string
+  //   startDate: string
+  //   endDate: string
+  //   current: boolean
+  //   description: string
+  //   achievements: string[]
+  //   technologies: string[]
+  // }]
+
+  references              Json?
+  // [{
+  //   name: string
+  //   role: string
+  //   company: string
+  //   email: string
+  //   phone: string
+  // }]
+
+  referencesOnRequest     Boolean   @default(true)
+
+  // Base CV
+  baseCVUrl               String?
+  baseCVText              String?
+
+  // Portal credentials (AES-256-GCM -- same pattern as anthropicKeyEnc)
+  stepstoneEmail          String?
+  stepstonePasswordEnc    String?
+  xingEmail               String?
+  xingPasswordEnc         String?
+
+  // Target job preferences (for search)
+  targetRoles             String[]
+  targetLocations         String[]
+  targetIndustries        String[]
+  excludeCompanyTypes     String[]  // agency, consultancy, etc
+
+  // Onboarding
+  onboardingDone          Boolean   @default(false)
+  onboardingStep          Int       @default(1)
+
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+}
+
+// ─────────────────────────────────────────
+// JOB
+// ─────────────────────────────────────────
+
+model Job {
+  id                String      @id @default(cuid())
+  userId            String
+  user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Core job info
+  title             String
+  company           String
+  companyDomain     String?
+  companyType       String?     // startup, scaleup, enterprise, agency, consultancy
+  location          String?
+  remotePolicy      String?     // remote, hybrid, onsite
+  salaryMin         Int?
+  salaryMax         Int?
+  salaryCurrency    String?     @default("EUR")
+  description       String      @db.Text
+  applicationUrl    String
+
+  // Source
+  source            String      // stepstone, xing, greenhouse, lever, workday, other
+  externalId        String?     // ID from source platform
+
+  // Match data
+  matchScore        Int?        // 0-100
+  matchReasons      String[]
+  gaps              String[]
+  isShortlisted     Boolean     @default(false)
+
+  // Status
+  status            JobStatus   @default(NOT_APPLIED)
+  appliedAt         DateTime?
+  lastStatusCheck   DateTime?
+
+  // Follow-up timing inferred from company type
+  followUpDays      Int?        // 5 for startup, 7 for scaleup, 10 for enterprise
+
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  cvs               CV[]
+  applications      Application[]
+  contacts          Contact[]
+  followUps         FollowUp[]
+
+  @@unique([userId, applicationUrl])
+}
+
+// ─────────────────────────────────────────
+// CV
+// ─────────────────────────────────────────
+
+model CV {
+  id            String        @id @default(cuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId         String?
+  job           Job?          @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  name          String
+  content       String        @db.Text  // raw text for AI
+  fileUrl       String?                 // path to exported docx
+  isBase        Boolean       @default(false)
+  version       Int           @default(1)
+
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  applications  Application[]
+}
+
+// ─────────────────────────────────────────
+// APPLICATION
+// ─────────────────────────────────────────
+
+model Application {
+  id                  String      @id @default(cuid())
+  userId              String
+  jobId               String
+  job                 Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  cvId                String?
+  cv                  CV?         @relation(fields: [cvId], references: [id], onDelete: SetNull)
+
+  // Cover letter
+  coverLetterText     String?     @db.Text
+  coverLetterUrl      String?
+
+  // Auto-apply result
+  status              AppStatus   @default(DRAFT)
+  portalType          String?     // stepstone, xing, greenhouse, lever, workday, other
+  formScreenshot      String?     // path to screenshot file
+  formFieldsSummary   Json?
+  // [{
+  //   label: string
+  //   value: string
+  //   status: filled | warning | skipped
+  // }]
+  formWarnings        String[]
+  stagehandSessionId  String?     // kept open until user confirms
+  confirmationRef     String?
+  errorMessage        String?
+
+  submittedAt         DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  @@unique([jobId])   // one application per job
+}
+
+// ─────────────────────────────────────────
+// CONTACT
+// ─────────────────────────────────────────
+
+model Contact {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId         String
+  job           Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  name          String?
+  role          String    // CEO, CTO, CRO, HR Director, Recruiter, Engineering Manager
+  email         String
+  verified      Boolean   @default(false)
+  source        String?   // hunter, manual, linkedin
+
+  emailSent     Boolean   @default(false)
+  emailSubject  String?
+  emailBody     String?   @db.Text
+  sentAt        DateTime?
+
+  createdAt     DateTime  @default(now())
+
+  @@unique([jobId, email])
+}
+
+// ─────────────────────────────────────────
+// FOLLOW UP
+// ─────────────────────────────────────────
+
+model FollowUp {
+  id            String      @id @default(cuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId         String
+  job           Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  dueDate       DateTime
+  type          FollowUpType
+  status        FollowUpStatus @default(PENDING)
+  emailSubject  String?
+  emailBody     String?     @db.Text
+  sentAt        DateTime?
+  attempt       Int         @default(1)   // max 2
+  notes         String?
+
+  createdAt     DateTime    @default(now())
+}
+
+// ─────────────────────────────────────────
+// CLAUDE JOB (async task tracking)
+// ─────────────────────────────────────────
+
+model ClaudeJob {
+  id            String        @id @default(cuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type          String        // evaluate, craft-cv, cover-letter, search, apply
+  status        ClaudeStatus  @default(RUNNING)
+  jobId         String?       // linked job if relevant
+
+  input         Json?
+  output        Json?
+  errorMessage  String?
+
+  startedAt     DateTime      @default(now())
+  completedAt   DateTime?
+}
+
+// ─────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────
+
+enum JobStatus {
+  NOT_APPLIED
+  CV_READY
+  APPLYING
+  PENDING_CONFIRMATION
+  APPLIED
+  INTERVIEW
+  OFFER
+  REJECTED
+  WITHDRAWN
+}
+
+enum AppStatus {
+  DRAFT
+  PENDING_CONFIRMATION
+  SUBMITTED
+  FAILED
+}
+
+enum FollowUpType {
+  EMAIL
+  PORTAL_CHECK
+}
+
+enum FollowUpStatus {
+  PENDING
+  SENT
+  SKIPPED
+  BOUNCED
+}
+
+enum ClaudeStatus {
+  RUNNING
+  DONE
+  ERROR
+}
