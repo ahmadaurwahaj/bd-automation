@@ -98,8 +98,6 @@ const CATEGORIES: RoleCategory[] = [
   },
 ];
 
-const SENIORITY = ["Intern", "Junior", "Mid", "Senior", "Staff / Principal", "Director", "VP / C-Level"];
-
 export function Step2Career({ data, update, onNext, onBack }: StepProps) {
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [customRole, setCustomRole] = useState("");
@@ -125,8 +123,6 @@ export function Step2Career({ data, update, onNext, onBack }: StepProps) {
     setCustomRole("");
   }
 
-  const seniorityIdx = SENIORITY.indexOf(data.seniority);
-
   return (
     <div className="max-w-2xl w-full mx-auto">
       <div className="mb-6 pb-6 border-b-2" style={{ borderColor: "var(--border)" }}>
@@ -137,6 +133,22 @@ export function Step2Career({ data, update, onNext, onBack }: StepProps) {
         <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>
           Select your domain, then pick the specific roles you&apos;re targeting.
         </p>
+      </div>
+
+      {/* Current role */}
+      <div className="mb-5">
+        <label className="block text-xs font-mono uppercase tracking-wider mb-2" style={{ color: "var(--muted)" }}>
+          Current role <span className="normal-case tracking-normal font-sans" style={{ color: "var(--muted)" }}>(optional)</span>
+        </label>
+        <input
+          className="w-full border-2 px-3 py-2.5 text-sm outline-none font-mono transition-colors"
+          style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--fg)" }}
+          value={data.currentRole}
+          onChange={(e) => update({ currentRole: e.target.value })}
+          onFocus={(e) => (e.target.style.borderColor = "var(--accent)")}
+          onBlur={(e) => (e.target.style.borderColor = "var(--border)")}
+          placeholder="e.g. Senior Software Engineer at Acme Corp"
+        />
       </div>
 
       {/* Selected roles chips */}
@@ -236,35 +248,6 @@ export function Step2Career({ data, update, onNext, onBack }: StepProps) {
           >
             <Plus size={16} />
           </button>
-        </div>
-      </div>
-
-      {/* Seniority */}
-      <div className="border-2 p-5 mb-6" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
-        <div className="flex items-center justify-between mb-4">
-          <label className="text-xs font-mono uppercase tracking-widest" style={{ color: "var(--muted)" }}>
-            Seniority level
-          </label>
-          <span className="text-sm font-mono font-semibold" style={{ color: "var(--accent)" }}>
-            {data.seniority}
-          </span>
-        </div>
-        <input
-          type="range"
-          min={0}
-          max={SENIORITY.length - 1}
-          step={1}
-          value={seniorityIdx === -1 ? 3 : seniorityIdx}
-          onChange={(e) => update({ seniority: SENIORITY[parseInt(e.target.value)] })}
-          className="w-full"
-          style={{ "--pct": `${((seniorityIdx === -1 ? 3 : seniorityIdx) / (SENIORITY.length - 1)) * 100}%` } as React.CSSProperties}
-        />
-        <div className="flex justify-between mt-2">
-          {SENIORITY.map((s) => (
-            <span key={s} className="text-xs font-mono" style={{ color: data.seniority === s ? "var(--accent)" : "var(--muted)" }}>
-              {s.split(" ")[0]}
-            </span>
-          ))}
         </div>
       </div>
 

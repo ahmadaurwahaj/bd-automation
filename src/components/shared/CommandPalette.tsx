@@ -5,12 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Briefcase,
-  TableProperties,
-  GitBranch,
-  FileText,
-  Radar,
-  Layers,
-  MessagesSquare,
   Settings,
   Search,
 } from "lucide-react";
@@ -27,13 +21,7 @@ interface Command {
 
 const COMMANDS: Command[] = [
   { id: "dashboard", label: "Dashboard", description: "Go to overview", icon: LayoutDashboard, href: "/dashboard", group: "Navigate" },
-  { id: "evaluate", label: "Evaluate Offer", description: "Score a new job offer", icon: Briefcase, href: "/evaluate", group: "Navigate" },
-  { id: "tracker", label: "Applications", description: "View all applications", icon: TableProperties, href: "/tracker", group: "Navigate" },
-  { id: "pipeline", label: "Pipeline", description: "Process pending URLs", icon: GitBranch, href: "/pipeline", group: "Navigate" },
-  { id: "reports", label: "Reports", description: "Browse evaluation reports", icon: FileText, href: "/reports", group: "Navigate" },
-  { id: "scan", label: "Portal Scanner", description: "Scan 45+ companies", icon: Radar, href: "/scan", group: "Tools" },
-  { id: "batch", label: "Batch Process", description: "Evaluate multiple offers in parallel", icon: Layers, href: "/batch", group: "Tools" },
-  { id: "interview-prep", label: "Interview Prep", description: "Prepare for specific companies", icon: MessagesSquare, href: "/interview-prep", group: "Tools" },
+  { id: "jobs", label: "Jobs", description: "Browse and manage jobs", icon: Briefcase, href: "/jobs", group: "Navigate" },
   { id: "settings", label: "Settings", description: "Manage profile, API key, CV", icon: Settings, href: "/settings", group: "Account" },
 ];
 

@@ -29,7 +29,7 @@ export function Step1Identity({ data, update, onNext, onBack }: StepProps) {
   const nameRef = useRef<HTMLInputElement>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
-  const [locationQuery, setLocationQuery] = useState(data.location);
+  const [locationQuery, setLocationQuery] = useState(data.city);
   const [showDropdown, setShowDropdown] = useState(false);
 
   useEffect(() => { nameRef.current?.focus(); }, []);
@@ -40,13 +40,13 @@ export function Step1Identity({ data, update, onNext, onBack }: StepProps) {
 
   function selectCity(city: string) {
     setLocationQuery(city);
-    update({ location: city });
+    update({ city });
     setShowDropdown(false);
   }
 
   function handleLocationChange(val: string) {
     setLocationQuery(val);
-    update({ location: val });
+    update({ city: val });
     setShowDropdown(true);
   }
 

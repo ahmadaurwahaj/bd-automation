@@ -63,7 +63,7 @@ export function Step6ApiKey({ data, update, onNext, onBack }: StepProps) {
         </p>
         <h2 className="text-3xl font-semibold tracking-tight">Connect your AI engine</h2>
         <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>
-          career-ops runs Claude AI on your behalf. You bring your own key — we never see your usage or get charged for it.
+          Dossier runs Claude AI on your behalf. You bring your own key — we never see your usage or get charged for it.
         </p>
       </div>
 

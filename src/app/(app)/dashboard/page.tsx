@@ -1,11 +1,8 @@
 import { auth } from "@/auth";
-import { countPipelineItems } from "@/lib/files";
 import { DashboardClient } from "@/components/dashboard/DashboardClient";
 
 export default async function DashboardPage() {
   const session = await auth();
-  const userId = session?.user?.id ?? "";
-  const pipelineCount = userId ? await countPipelineItems(userId) : 0;
 
   return (
     <div className="p-4 lg:p-8 max-w-5xl">
@@ -20,7 +17,7 @@ export default async function DashboardPage() {
         </p>
       </div>
 
-      <DashboardClient pipelineCount={pipelineCount} />
+      <DashboardClient />
     </div>
   );
 }

@@ -1,0 +1,229 @@
+"use client";
+
+import { useState, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { CVEditor } from "@/components/cv/CVEditor";
+import { PdfPreview } from "@/components/cv/PdfPreview";
+import { KeywordSidebar } from "@/components/cv/KeywordSidebar";
+import { ExportButton } from "@/components/cv/ExportButton";
+import { ArrowLeft, Sparkles, Loader2, FileText } from "lucide-react";
+import Link from "next/link";
+
+interface CVPageClientProps {
+  jobId: string;
+  jobTitle: string;
+  company: string;
+  jobDescription: string;
+  gaps: string[];
+  existingCVId?: string;
+  existingCVContent?: string;
+  baseCVContent?: string;
+  isApplied?: boolean;
+}
+
+export function CVPageClient({
+  jobId,
+  jobTitle,
+  company,
+  jobDescription,
+  gaps,
+  existingCVId,
+  existingCVContent,
+  baseCVContent,
+  isApplied = false,
+}: CVPageClientProps) {
+  const [crafting, setCrafting] = useState(false);
+  const [streamText, setStreamText] = useState(existingCVContent ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [savedCvId, setSavedCvId] = useState<string | undefined>(existingCVId);
+  const [exportedFileUrl, setExportedFileUrl] = useState<string | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const router = useRouter();
+
+  async function handleCraft() {
+    setCrafting(true);
+    setError(null);
+    setStreamText("");
+    setExportedFileUrl(null);
+    setShowPreview(false);
+    abortRef.current = new AbortController();
+
+    try {
+      const res = await fetch("/api/cv/craft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId }),
+        signal: abortRef.current.signal,
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error ?? "Craft failed");
+      }
+
+      const reader = res.body?.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let accumulated = "";
+
+      while (reader) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          const trimmed = line.replace(/^data: /, "").trim();
+          if (!trimmed) continue;
+          let msg: Record<string, unknown>;
+          try {
+            msg = JSON.parse(trimmed);
+          } catch {
+            continue;
+          }
+          if (msg.type === "chunk") {
+            accumulated += msg.text as string;
+            setStreamText(accumulated);
+          } else if (msg.type === "error") {
+            throw new Error(msg.message as string);
+          }
+        }
+      }
+    } catch (e: unknown) {
+      const err = e as Error;
+      if (err.name !== "AbortError") setError(err.message);
+    } finally {
+      setCrafting(false);
+    }
+  }
+
+  function handleStop() {
+    abortRef.current?.abort();
+    setCrafting(false);
+  }
+
+  function handleSaved(cvId: string) {
+    setSavedCvId(cvId);
+    router.refresh();
+  }
+
+  function handleExported(cvId: string, fileUrl: string) {
+    setSavedCvId(cvId);
+    setExportedFileUrl(fileUrl);
+    setShowPreview(true);
+    router.refresh();
+  }
+
+  return (
+    <div className="flex flex-col h-screen" style={{ background: "var(--bg)" }}>
+      {/* Top bar */}
+      <div
+        className="flex items-center gap-4 px-6 py-3 border-b-2 flex-shrink-0"
+        style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+      >
+        <Link
+          href={`/jobs/${jobId}`}
+          className="flex items-center gap-1.5 text-xs font-mono transition-colors"
+          style={{ color: "var(--muted)" }}
+        >
+          <ArrowLeft size={12} /> Back
+        </Link>
+
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-mono uppercase tracking-widest" style={{ color: "var(--muted)" }}>
+            Tailoring CV for
+          </p>
+          <p className="text-sm font-semibold truncate">
+            {jobTitle} <span style={{ color: "var(--accent)" }}>@ {company}</span>
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 flex-shrink-0">
+          {error && (
+            <p className="text-xs font-mono border-l-2 pl-2" style={{ color: "var(--negative)", borderColor: "var(--negative)" }}>
+              {error}
+            </p>
+          )}
+
+          {showPreview && (
+            <button
+              onClick={() => setShowPreview(false)}
+              className="flex items-center gap-2 px-4 py-2 text-sm font-mono border-2 transition-colors"
+              style={{ borderColor: "var(--border)", color: "var(--fg)" }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--surface-2)"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+            >
+              <FileText size={13} /> Back to Edit
+            </button>
+          )}
+
+          {isApplied ? (
+            <span className="text-xs font-mono px-3 py-1 border-2" style={{ borderColor: "var(--border)", color: "var(--muted)" }}>
+              Read-only · Applied
+            </span>
+          ) : crafting ? (
+            <button
+              onClick={handleStop}
+              className="flex items-center gap-2 px-4 py-2 text-sm font-mono border-2 transition-colors"
+              style={{ borderColor: "var(--border)", color: "var(--muted)" }}
+            >
+              <Loader2 size={13} className="animate-spin" /> Stop
+            </button>
+          ) : (
+            <button
+              id="craft-cv-btn"
+              onClick={handleCraft}
+              className="flex items-center gap-2 px-4 py-2 text-sm font-semibold transition-colors"
+              style={{ background: "var(--accent)", color: "var(--accent-fg)" }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--accent-hover)"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "var(--accent)"; }}
+            >
+              <Sparkles size={13} />
+              {streamText ? "Re-craft" : "Craft CV"}
+            </button>
+          )}
+
+          {!isApplied && (
+            <ExportButton
+              cvId={savedCvId}
+              content={streamText}
+              jobId={jobId}
+              disabled={!streamText || crafting}
+              onSaved={handleSaved}
+              onExported={handleExported}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Main 2-col editor */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Editor or PDF Preview */}
+        <div className="flex-1 overflow-hidden">
+          {showPreview && exportedFileUrl ? (
+            <PdfPreview url={exportedFileUrl} height="100%" className="h-full" />
+          ) : (
+            <CVEditor
+              initialContent={existingCVContent}
+              streaming={crafting}
+              streamingText={streamText}
+              onContentChange={setStreamText}
+              baseCVContent={baseCVContent}
+              readOnly={isApplied}
+            />
+          )}
+        </div>
+
+        {/* Keyword sidebar */}
+        <div className="w-64 flex-shrink-0 hidden lg:flex flex-col">
+          <KeywordSidebar
+            jobDescription={jobDescription}
+            cvContent={streamText}
+            gaps={gaps}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

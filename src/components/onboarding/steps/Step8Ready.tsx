@@ -34,28 +34,28 @@ export function Step8Ready({ data, onLaunch, onBack }: Props) {
     {
       icon: User,
       label: "Identity",
-      value: `${data.fullName} · ${data.email}${data.location ? ` · ${data.location}` : ""}`,
+      value: `${data.fullName} · ${data.email}${data.city ? ` · ${data.city}` : ""}`,
       ok: !!data.fullName && !!data.email,
     },
     {
       icon: Target,
       label: "Target roles",
       value: data.targetRoles.length > 0
-        ? `${data.targetRoles.slice(0, 3).join(", ")}${data.targetRoles.length > 3 ? ` +${data.targetRoles.length - 3} more` : ""} · ${data.seniority}`
+        ? `${data.targetRoles.slice(0, 3).join(", ")}${data.targetRoles.length > 3 ? ` +${data.targetRoles.length - 3} more` : ""}`
         : "Not set",
       ok: data.targetRoles.length > 0,
     },
     {
       icon: Banknote,
       label: "Compensation",
-      value: `${formatCurrency(data.compensationMin, data.compensationCurrency)} – ${formatCurrency(data.compensationMax, data.compensationCurrency)}${data.remotePreference.length > 0 ? ` · ${data.remotePreference.join(", ")}` : ""}`,
+      value: `${formatCurrency(data.salaryExpectationMin, data.salaryExpectationCurrency)} – ${formatCurrency(data.salaryExpectationMax, data.salaryExpectationCurrency)}${data.remotePreference.length > 0 ? ` · ${data.remotePreference.join(", ")}` : ""}`,
       ok: true,
     },
     {
       icon: FileText,
       label: "CV",
-      value: data.cvContent ? `${data.cvContent.length.toLocaleString()} characters loaded` : "Not provided — you can add it in Settings",
-      ok: !!data.cvContent,
+      value: "Upload your PDF resume in Settings → CV Editor after login",
+      ok: false,
     },
     {
       icon: Key,
@@ -65,9 +65,11 @@ export function Step8Ready({ data, onLaunch, onBack }: Props) {
     },
     {
       icon: Building2,
-      label: "Portal scanner",
-      value: "45+ companies pre-configured" + (data.keywords.length > 0 ? ` · ${data.keywords.length} custom keywords` : ""),
-      ok: true,
+      label: "Portal credentials",
+      value: data.stepstoneEmail || data.xingEmail
+        ? [data.stepstoneEmail && "StepStone", data.xingEmail && "Xing"].filter(Boolean).join(", ") + " configured"
+        : "Not set — add in Settings after login",
+      ok: !!(data.stepstoneEmail || data.xingEmail),
     },
   ];
 
@@ -83,21 +85,16 @@ export function Step8Ready({ data, onLaunch, onBack }: Props) {
           email: data.email,
           password: data.password,
           fullName: data.fullName,
-          location: data.location,
+          city: data.city,
           headline: data.headline,
-          narrative: data.narrative,
-          superpowers: data.superpowers,
-          archetypes: data.targetRoles,
-          seniority: data.seniority,
+          professionalSummary: data.professionalSummary,
+          currentRole: data.currentRole,
           targetRoles: data.targetRoles,
-          compensationMin: data.compensationMin.toString(),
-          compensationMax: data.compensationMax.toString(),
-          compensationCurrency: data.compensationCurrency,
+          salaryExpectationMin: data.salaryExpectationMin,
+          salaryExpectationMax: data.salaryExpectationMax,
+          salaryExpectationCurrency: data.salaryExpectationCurrency,
           remotePreference: data.remotePreference.join(", "),
-          cvContent: data.cvContent,
           apiKey: data.apiKeyVerified ? data.apiKey : undefined,
-          keywords: data.keywords,
-          minScore: data.minScore,
         }),
       });
 
@@ -140,8 +137,8 @@ export function Step8Ready({ data, onLaunch, onBack }: Props) {
             </h2>
             <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>
               {launched
-                ? "Setting up your files and redirecting you to the dashboard."
-                : "Review your setup below, then launch your job search pipeline."}
+                ? "Creating your account and redirecting you to the dashboard."
+                : "Review your setup below, then launch Dossier."}
             </p>
           </div>
         </div>
@@ -182,24 +179,6 @@ export function Step8Ready({ data, onLaunch, onBack }: Props) {
         })}
       </div>
 
-      {/* Superpowers preview */}
-      {data.superpowers.length > 0 && (
-        <div className="border-2 p-4 mb-6" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
-          <p className="text-xs font-mono uppercase tracking-wider mb-3" style={{ color: "var(--muted)" }}>Your superpowers</p>
-          <div className="flex flex-wrap gap-2">
-            {data.superpowers.map(s => (
-              <span
-                key={s}
-                className="px-2 py-1 text-xs font-mono border-2"
-                style={{ borderColor: "var(--accent)", background: "var(--surface-2)", color: "var(--fg)" }}
-              >
-                {s}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
       {error && (
         <p className="text-xs font-mono border-l-2 pl-3 py-1 mb-4" style={{ color: "var(--negative)", borderColor: "var(--negative)", background: "var(--negative-bg)" }}>
           {error}
@@ -225,7 +204,7 @@ export function Step8Ready({ data, onLaunch, onBack }: Props) {
           onMouseEnter={(e) => !(loading || launched) && (e.currentTarget.style.background = "var(--accent-hover)")}
           onMouseLeave={(e) => (e.currentTarget.style.background = "var(--accent)")}
         >
-          {loading ? "Creating your workspace…" : launched ? "Launching…" : "Launch dashboard →"}
+          {loading ? "Creating your account…" : launched ? "Launching…" : "Launch dashboard →"}
         </button>
       </div>
     </div>

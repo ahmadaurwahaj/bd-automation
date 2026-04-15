@@ -23,8 +23,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} h-full`}>
-      <body className="min-h-full bg-[--bg] text-[--fg] antialiased font-sans">
+    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} h-full`} suppressHydrationWarning>
+      <body className="min-h-full bg-[--bg] text-[--fg] antialiased font-sans" suppressHydrationWarning>
         {children}
       </body>
     </html>

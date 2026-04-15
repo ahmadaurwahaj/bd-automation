@@ -10,9 +10,9 @@ interface PipelineFunnelProps {
 }
 
 const STAGE_COLORS: Record<string, string> = {
-  Evaluated: "var(--muted)",
-  Applied:   "var(--accent)",
-  Responded: "#00b890",
+  Tracked:   "var(--muted)",
+  "CV Ready": "var(--accent)",
+  Applied:   "#00b890",
   Interview: "#00a07a",
   Offer:     "var(--positive)",
 };
@@ -63,7 +63,7 @@ export function PipelineFunnel({ funnel }: PipelineFunnelProps) {
 
       {funnel[0]?.count === 0 && (
         <p className="text-xs font-mono mt-3" style={{ color: "var(--muted)" }}>
-          No applications yet — evaluate your first offer to see the funnel.
+          No jobs yet — add a job and craft a CV to see the funnel.
         </p>
       )}
     </div>

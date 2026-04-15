@@ -16,13 +16,7 @@ export const authConfig = {
 
       const isAppRoute =
         pathname.startsWith("/dashboard") ||
-        pathname.startsWith("/evaluate") ||
-        pathname.startsWith("/tracker") ||
-        pathname.startsWith("/pipeline") ||
-        pathname.startsWith("/reports") ||
-        pathname.startsWith("/scan") ||
-        pathname.startsWith("/batch") ||
-        pathname.startsWith("/interview-prep") ||
+        pathname.startsWith("/jobs") ||
         pathname.startsWith("/settings");
 
       // Redirect unauthenticated users to /login

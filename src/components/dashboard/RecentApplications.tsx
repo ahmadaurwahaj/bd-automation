@@ -10,7 +10,6 @@ interface Application {
   score: number | null;
   status: string;
   date: string;
-  reportPath: string | null;
   jobUrl: string | null;
 }
 
@@ -70,7 +69,7 @@ export function RecentApplications({ apps }: { apps: Application[] }) {
           Recent Applications
         </p>
         <p className="text-sm" style={{ color: "var(--muted)" }}>
-          No applications yet. Evaluate an offer to get started.
+          No applications yet. Add a job and craft a tailored CV to get started.
         </p>
       </div>
     );
@@ -114,17 +113,6 @@ export function RecentApplications({ apps }: { apps: Application[] }) {
                 <td className="px-5 py-3 font-mono text-xs" style={{ color: "var(--muted)" }}>{app.date}</td>
                 <td className="px-5 py-3">
                   <div className="flex gap-2">
-                    {app.reportPath && (
-                      <Link
-                        href={`/reports/${encodeURIComponent(app.reportPath)}`}
-                        className="text-xs font-mono border px-2 py-0.5 transition-colors"
-                        style={{ borderColor: "var(--border)", color: "var(--muted)" }}
-                        onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--accent)"; e.currentTarget.style.color = "var(--accent)"; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--muted)"; }}
-                      >
-                        Report
-                      </Link>
-                    )}
                     {app.jobUrl && (
                       <a
                         href={app.jobUrl}
@@ -165,13 +153,13 @@ export function RecentApplications({ apps }: { apps: Application[] }) {
 
       <div className="px-4 lg:px-5 py-3 border-t-2" style={{ borderColor: "var(--border)" }}>
         <Link
-          href="/tracker"
+          href="/jobs"
           className="text-xs font-mono transition-colors"
           style={{ color: "var(--accent)" }}
           onMouseEnter={(e) => (e.currentTarget.style.color = "var(--accent-hover)")}
           onMouseLeave={(e) => (e.currentTarget.style.color = "var(--accent)")}
         >
-          View all applications →
+          View all jobs →
         </Link>
       </div>
     </div>

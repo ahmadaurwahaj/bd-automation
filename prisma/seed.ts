@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, JobStatus, AppStatus, FollowUpType, FollowUpStatus, ClaudeStatus } from "../src/generated/prisma";
+import { encryptKey } from "../src/lib/crypto";
 
 const connectionString = process.env.DATABASE_URL!;
 const adapter = new PrismaPg({ connectionString });
@@ -16,8 +17,8 @@ async function main() {
   const user = await prisma.user.create({
     data: {
       email: 'test@example.com',
-      passwordHash: '$2a$10$pxHhSSh8Bf./eG7Z8vG3Oe8EwI1pEVEZ5E8P5XFvH5n5vH5n5vH5n', // Dummy hash for 'password123'
-      anthropicKeyEnc: 'iv:tag:ciphertext_dummy',
+      passwordHash: '$2b$12$taE/VKIzE2Yu8orytoEYae4TykW2bBl8q4W3koncOgWZquhQuRyRq', // Valid hash for 'password123'
+      anthropicKeyEnc: encryptKey('sk-ant-api03-placeholder-key-for-dev-seed'),
       keyVerifiedAt: new Date(),
     },
   });

@@ -8,11 +8,10 @@ import { JobStatusBar } from "./JobStatusBar";
 interface AppShellProps {
   children: React.ReactNode;
   user: { email: string; name?: string | null; headline?: string | null };
-  pipelineCount?: number;
   userId: string;
 }
 
-export function AppShell({ children, user, pipelineCount, userId }: AppShellProps) {
+export function AppShell({ children, user, userId }: AppShellProps) {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -39,7 +38,6 @@ export function AppShell({ children, user, pipelineCount, userId }: AppShellProp
     <div className="flex h-screen overflow-hidden" style={{ background: "var(--bg)" }}>
       <SidebarNav
         user={user}
-        pipelineCount={pipelineCount}
         onCommandPalette={openPalette}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}

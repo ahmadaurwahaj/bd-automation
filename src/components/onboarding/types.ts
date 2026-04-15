@@ -3,58 +3,54 @@ export interface OnboardingData {
   email: string;
   password: string;
   fullName: string;
-  location: string;
+  city: string;
 
   // Step 2: Career
-  archetypes: string[];
-  seniority: string;
+  currentRole: string;
   targetRoles: string[];
+  remotePreference: string[];
 
   // Step 3: Compensation
-  compensationMin: number;
-  compensationMax: number;
-  compensationCurrency: string;
-  remotePreference: string[];
+  salaryExpectationMin: number;
+  salaryExpectationMax: number;
+  salaryExpectationCurrency: string;
 
   // Step 4: Story
   headline: string;
-  narrative: string;
-  superpowers: string[];
+  professionalSummary: string;
 
-  // Step 5: CV
-  cvContent: string;
-  cvMethod: "paste" | "scratch" | "";
+  // Step 5: (CV upload — done in Settings after onboarding)
 
   // Step 6: API Key
   apiKey: string;
   apiKeyVerified: boolean;
 
   // Step 7: Portals
-  keywords: string[];
-  minScore: number;
+  stepstoneEmail: string;
+  stepstonePassword: string;
+  xingEmail: string;
+  xingPassword: string;
 }
 
 export const DEFAULT_DATA: OnboardingData = {
   email: "",
   password: "",
   fullName: "",
-  location: "",
-  archetypes: [],
-  seniority: "Senior",
+  city: "",
+  currentRole: "",
   targetRoles: [],
-  compensationMin: 80000,
-  compensationMax: 150000,
-  compensationCurrency: "USD",
   remotePreference: [],
+  salaryExpectationMin: 60000,
+  salaryExpectationMax: 100000,
+  salaryExpectationCurrency: "EUR",
   headline: "",
-  narrative: "",
-  superpowers: [],
-  cvContent: "",
-  cvMethod: "",
+  professionalSummary: "",
   apiKey: "",
   apiKeyVerified: false,
-  keywords: [],
-  minScore: 3.5,
+  stepstoneEmail: "",
+  stepstonePassword: "",
+  xingEmail: "",
+  xingPassword: "",
 };
 
 export interface StepProps {

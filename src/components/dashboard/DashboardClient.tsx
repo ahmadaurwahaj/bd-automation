@@ -20,12 +20,11 @@ interface DashboardStats {
     score: number | null;
     status: string;
     date: string;
-    reportPath: string | null;
     jobUrl: string | null;
   }[];
 }
 
-export function DashboardClient({ pipelineCount }: { pipelineCount: number }) {
+export function DashboardClient() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -77,15 +76,15 @@ export function DashboardClient({ pipelineCount }: { pipelineCount: number }) {
       )}
 
       {/* Quick actions */}
-      <QuickActions pipelineCount={pipelineCount} />
+      <QuickActions />
 
       {/* Funnel + Recent (side by side on large screens) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
         <div className="lg:col-span-1">
           <PipelineFunnel funnel={stats?.funnel ?? [
-            { stage: "Evaluated", count: 0 },
+            { stage: "Tracked",   count: 0 },
+            { stage: "CV Ready",  count: 0 },
             { stage: "Applied",   count: 0 },
-            { stage: "Responded", count: 0 },
             { stage: "Interview", count: 0 },
             { stage: "Offer",     count: 0 },
           ]} />

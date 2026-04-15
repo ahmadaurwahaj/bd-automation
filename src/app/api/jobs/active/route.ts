@@ -8,8 +8,8 @@ export async function GET() {
 
   const job = await prisma.claudeJob
     .findFirst({
-      where: { userId: session.user.id, status: "running" },
-      orderBy: { createdAt: "desc" },
+      where: { userId: session.user.id, status: "RUNNING" },
+      orderBy: { startedAt: "desc" },
     })
     .catch(() => null);
 
@@ -27,7 +27,7 @@ export async function DELETE(req: Request) {
   await prisma.claudeJob
     .updateMany({
       where: { id: jobId, userId: session.user.id },
-      data: { status: "error" },
+      data: { status: "ERROR" },
     })
     .catch(() => null);
 

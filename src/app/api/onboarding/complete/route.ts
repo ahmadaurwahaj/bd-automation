@@ -3,27 +3,22 @@ import { hash } from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { encryptKey } from "@/lib/crypto";
-import { createUserFiles } from "@/lib/files";
+import { ensureOutputDir } from "@/lib/files";
 
 const schema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
   fullName: z.string().min(1),
-  location: z.string().optional(),
+  city: z.string().optional(),
   headline: z.string().optional(),
-  narrative: z.string().optional(),
-  superpowers: z.array(z.string()).optional(),
-  archetypes: z.array(z.string()).optional(),
-  seniority: z.string().optional(),
+  professionalSummary: z.string().optional(),
+  currentRole: z.string().optional(),
   targetRoles: z.array(z.string()).optional(),
-  compensationMin: z.string().optional(),
-  compensationMax: z.string().optional(),
-  compensationCurrency: z.string().optional(),
+  salaryExpectationMin: z.number().optional(),
+  salaryExpectationMax: z.number().optional(),
+  salaryExpectationCurrency: z.string().optional(),
   remotePreference: z.string().optional(),
-  cvContent: z.string().optional(),
   apiKey: z.string().optional(),
-  keywords: z.array(z.string()).optional(),
-  minScore: z.number().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -63,14 +58,15 @@ export async function POST(req: NextRequest) {
       profile: {
         create: {
           fullName: data.fullName,
-          location: data.location,
-          headline: data.headline,
-          narrative: data.narrative,
+          city: data.city ?? null,
+          headline: data.headline ?? null,
+          professionalSummary: data.professionalSummary ?? null,
+          currentRole: data.currentRole ?? null,
           targetRoles: data.targetRoles ?? [],
-          archetypes: data.archetypes ?? [],
-          compensationMin: data.compensationMin,
-          compensationMax: data.compensationMax,
-          compensationCurrency: data.compensationCurrency ?? "USD",
+          salaryExpectationMin: data.salaryExpectationMin ?? null,
+          salaryExpectationMax: data.salaryExpectationMax ?? null,
+          salaryExpectationCurrency: data.salaryExpectationCurrency ?? "EUR",
+          remotePreference: data.remotePreference ?? null,
           onboardingDone: true,
         },
       },
@@ -78,30 +74,10 @@ export async function POST(req: NextRequest) {
     select: { id: true, email: true },
   });
 
-  // Create filesystem structure for the user
-  try {
-    await createUserFiles(user.id, {
-      fullName: data.fullName,
-      email: data.email,
-      location: data.location,
-      headline: data.headline,
-      narrative: data.narrative,
-      superpowers: data.superpowers,
-      archetypes: data.archetypes,
-      seniority: data.seniority,
-      targetRoles: data.targetRoles,
-      compensationMin: data.compensationMin,
-      compensationMax: data.compensationMax,
-      compensationCurrency: data.compensationCurrency,
-      remotePreference: data.remotePreference,
-      cvContent: data.cvContent,
-      keywords: data.keywords,
-      minScore: data.minScore,
-    });
-  } catch (err) {
-    console.error("Failed to create user files:", err);
-    // Non-fatal — user can still log in and set up files later
-  }
+  // Ensure output directory exists for future CV exports
+  await ensureOutputDir(user.id).catch((err) => {
+    console.error("Failed to create output dir:", err);
+  });
 
   return NextResponse.json({ id: user.id, email: user.email }, { status: 201 });
 }

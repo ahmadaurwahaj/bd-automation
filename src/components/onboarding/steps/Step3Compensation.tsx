@@ -22,19 +22,19 @@ function pct(value: number, min: number, max: number) {
 }
 
 export function Step3Compensation({ data, update, onNext, onBack }: StepProps) {
-  const min = data.compensationMin;
-  const max = data.compensationMax;
+  const min = data.salaryExpectationMin;
+  const max = data.salaryExpectationMax;
 
-  const isJPY = data.compensationCurrency === "JPY";
+  const isJPY = data.salaryExpectationCurrency === "JPY";
   const rangeMax = isJPY ? 30_000_000 : 500_000;
   const rangeMin = isJPY ? 1_000_000 : 30_000;
   const step = isJPY ? 100_000 : 5_000;
 
   function handleMinChange(v: number) {
-    update({ compensationMin: Math.min(v, max - step) });
+    update({ salaryExpectationMin: Math.min(v, max - step) });
   }
   function handleMaxChange(v: number) {
-    update({ compensationMax: Math.max(v, min + step) });
+    update({ salaryExpectationMax: Math.max(v, min + step) });
   }
 
   function toggleRemote(option: string) {
@@ -77,12 +77,12 @@ export function Step3Compensation({ data, update, onNext, onBack }: StepProps) {
           {CURRENCIES.map((c) => (
             <button
               key={c}
-              onClick={() => update({ compensationCurrency: c })}
+              onClick={() => update({ salaryExpectationCurrency: c })}
               className="px-3 py-1.5 text-xs font-mono border-2 transition-colors"
               style={{
-                borderColor: data.compensationCurrency === c ? "var(--accent)" : "var(--border)",
-                background: data.compensationCurrency === c ? "var(--accent)" : "var(--surface)",
-                color: data.compensationCurrency === c ? "var(--accent-fg)" : "var(--fg)",
+                borderColor: data.salaryExpectationCurrency === c ? "var(--accent)" : "var(--border)",
+                background: data.salaryExpectationCurrency === c ? "var(--accent)" : "var(--surface)",
+                color: data.salaryExpectationCurrency === c ? "var(--accent-fg)" : "var(--fg)",
               }}
             >
               {c}
@@ -102,7 +102,7 @@ export function Step3Compensation({ data, update, onNext, onBack }: StepProps) {
           <div className="flex justify-between mb-2">
             <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>Floor</span>
             <span className="text-sm font-mono font-semibold" style={{ color: "var(--fg)" }}>
-              {formatCurrency(min, data.compensationCurrency)}
+              {formatCurrency(min, data.salaryExpectationCurrency)}
             </span>
           </div>
           <input
@@ -116,8 +116,8 @@ export function Step3Compensation({ data, update, onNext, onBack }: StepProps) {
             style={{ "--pct": pct(min, rangeMin, rangeMax) } as React.CSSProperties}
           />
           <div className="flex justify-between mt-1">
-            <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>{formatCurrency(rangeMin, data.compensationCurrency)}</span>
-            <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>{formatCurrency(rangeMax, data.compensationCurrency)}</span>
+            <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>{formatCurrency(rangeMin, data.salaryExpectationCurrency)}</span>
+            <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>{formatCurrency(rangeMax, data.salaryExpectationCurrency)}</span>
           </div>
         </div>
 
@@ -126,7 +126,7 @@ export function Step3Compensation({ data, update, onNext, onBack }: StepProps) {
           <div className="flex justify-between mb-2">
             <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>Ceiling</span>
             <span className="text-sm font-mono font-semibold" style={{ color: "var(--fg)" }}>
-              {formatCurrency(max, data.compensationCurrency)}
+              {formatCurrency(max, data.salaryExpectationCurrency)}
             </span>
           </div>
           <input
@@ -140,8 +140,8 @@ export function Step3Compensation({ data, update, onNext, onBack }: StepProps) {
             style={{ "--pct": pct(max, rangeMin, rangeMax) } as React.CSSProperties}
           />
           <div className="flex justify-between mt-1">
-            <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>{formatCurrency(rangeMin, data.compensationCurrency)}</span>
-            <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>{formatCurrency(rangeMax, data.compensationCurrency)}</span>
+            <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>{formatCurrency(rangeMin, data.salaryExpectationCurrency)}</span>
+            <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>{formatCurrency(rangeMax, data.salaryExpectationCurrency)}</span>
           </div>
         </div>
 
@@ -159,7 +159,7 @@ export function Step3Compensation({ data, update, onNext, onBack }: StepProps) {
             />
           </div>
           <span className="text-xs font-mono font-semibold" style={{ color: "var(--fg)" }}>
-            {formatCurrency(min, data.compensationCurrency)} – {formatCurrency(max, data.compensationCurrency)}
+            {formatCurrency(min, data.salaryExpectationCurrency)} – {formatCurrency(max, data.salaryExpectationCurrency)}
           </span>
         </div>
       </div>

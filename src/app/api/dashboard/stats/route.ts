@@ -8,39 +8,47 @@ export async function GET() {
 
   const userId = session.user.id;
 
-  // Fetch all applications for this user
-  const apps = await prisma.application.findMany({
+  // Fetch jobs with their statuses
+  const jobs = await prisma.job.findMany({
     where: { userId },
+    select: {
+      id: true,
+      title: true,
+      company: true,
+      status: true,
+      matchScore: true,
+      appliedAt: true,
+      applicationUrl: true,
+    },
     orderBy: { createdAt: "desc" },
   }).catch(() => []);
 
-  // KPI counts
-  const total = apps.length;
-  const applied = apps.filter((a) => ["Applied", "Responded", "Interview", "Offer"].includes(a.status)).length;
-  const interviews = apps.filter((a) => ["Interview", "Offer"].includes(a.status)).length;
-  const offers = apps.filter((a) => a.status === "Offer").length;
-  const scores = apps.filter((a) => a.score !== null).map((a) => a.score as number);
-  const avgScore = scores.length ? scores.reduce((s, v) => s + v, 0) / scores.length : null;
+  // KPI counts based on Job.status
+  const total      = jobs.length;
+  const applied    = jobs.filter((j) => ["APPLIED", "INTERVIEW", "OFFER"].includes(j.status)).length;
+  const interviews = jobs.filter((j) => ["INTERVIEW", "OFFER"].includes(j.status)).length;
+  const offers     = jobs.filter((j) => j.status === "OFFER").length;
+  const scores     = jobs.filter((j) => j.matchScore !== null).map((j) => j.matchScore as number);
+  const avgScore   = scores.length ? Math.round(scores.reduce((s, v) => s + v, 0) / scores.length) : null;
 
-  // Funnel stages
+  // Funnel
   const funnel = [
-    { stage: "Evaluated", count: apps.filter((a) => a.status === "Evaluated").length },
-    { stage: "Applied",   count: apps.filter((a) => ["Applied", "Responded", "Interview", "Offer"].includes(a.status)).length },
-    { stage: "Responded", count: apps.filter((a) => ["Responded", "Interview", "Offer"].includes(a.status)).length },
-    { stage: "Interview", count: apps.filter((a) => ["Interview", "Offer"].includes(a.status)).length },
-    { stage: "Offer",     count: apps.filter((a) => a.status === "Offer").length },
+    { stage: "Tracked",   count: total },
+    { stage: "CV Ready",  count: jobs.filter((j) => ["CV_READY", "APPLYING", "APPLIED", "INTERVIEW", "OFFER"].includes(j.status)).length },
+    { stage: "Applied",   count: applied },
+    { stage: "Interview", count: interviews },
+    { stage: "Offer",     count: offers },
   ];
 
   // Recent 10
-  const recent = apps.slice(0, 10).map((a) => ({
-    id: a.id,
-    company: a.company,
-    role: a.role,
-    score: a.score,
-    status: a.status,
-    date: a.date,
-    reportPath: a.reportPath,
-    jobUrl: a.jobUrl,
+  const recent = jobs.slice(0, 10).map((j) => ({
+    id:      j.id,
+    company: j.company,
+    role:    j.title,
+    score:   j.matchScore,
+    status:  j.status,
+    date:    j.appliedAt,
+    jobUrl:  j.applicationUrl,
   }));
 
   return NextResponse.json({ total, applied, interviews, offers, avgScore, funnel, recent });

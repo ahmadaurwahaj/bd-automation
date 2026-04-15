@@ -6,27 +6,29 @@ import { X, Loader2 } from "lucide-react";
 interface ProfileData {
   fullName: string;
   phone: string;
-  location: string;
+  city: string;
+  country: string;
   headline: string;
-  linkedin: string;
-  github: string;
+  linkedinUrl: string;
+  githubUrl: string;
+  xingUrl: string;
   portfolioUrl: string;
-  targetRoles: string[];
-  archetypes: string[];
-  seniority: string;
+  currentRole: string;
+  currentCompany: string;
+  yearsExperience: string;
+  noticePeriod: string;
+  salaryExpectationMin: string;
+  salaryExpectationMax: string;
+  salaryExpectationCurrency: string;
   remotePreference: string;
-  compensationMin: string;
-  compensationMax: string;
-  compensationCurrency: string;
-  superpowers: string[];
-  narrative: string;
-  minScore: number;
-  keywords: string[];
+  targetRoles: string[];
+  technicalSkills: string[];
+  professionalSummary: string;
+  motivationSummary: string;
 }
 
-const SENIORITY_OPTIONS = ["Junior", "Mid", "Senior", "Staff", "Principal", "Lead", "Manager", "Director", "VP", "C-Level"];
-const REMOTE_OPTIONS = ["Remote only", "Hybrid", "On-site", "No preference"];
-const CURRENCY_OPTIONS = ["USD", "EUR", "GBP", "CAD", "AUD", "CHF", "JPY", "Other"];
+const REMOTE_OPTIONS = ["remote", "hybrid", "onsite", "flexible"];
+const CURRENCY_OPTIONS = ["EUR", "USD", "GBP", "CHF", "Other"];
 
 function TagInput({
   label,
@@ -100,17 +102,17 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-const inputStyle = {
-  base: "w-full border-2 px-3 py-2.5 text-sm outline-none transition-colors font-mono",
-  bg: { background: "var(--bg)", borderColor: "var(--border)", color: "var(--fg)" },
-};
+const inputBase = "w-full border-2 px-3 py-2.5 text-sm outline-none transition-colors font-mono";
+const inputStyle = { background: "var(--bg)", borderColor: "var(--border)", color: "var(--fg)" };
 
 export function ProfileTab() {
   const [data, setData] = useState<ProfileData>({
-    fullName: "", phone: "", location: "", headline: "", linkedin: "", github: "",
-    portfolioUrl: "", targetRoles: [], archetypes: [], seniority: "Senior",
-    remotePreference: "No preference", compensationMin: "", compensationMax: "",
-    compensationCurrency: "USD", superpowers: [], narrative: "", minScore: 3.5, keywords: [],
+    fullName: "", phone: "", city: "", country: "Germany", headline: "",
+    linkedinUrl: "", githubUrl: "", xingUrl: "", portfolioUrl: "",
+    currentRole: "", currentCompany: "", yearsExperience: "", noticePeriod: "",
+    salaryExpectationMin: "", salaryExpectationMax: "", salaryExpectationCurrency: "EUR",
+    remotePreference: "", targetRoles: [], technicalSkills: [],
+    professionalSummary: "", motivationSummary: "",
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -121,7 +123,31 @@ export function ProfileTab() {
     const res = await fetch("/api/settings/profile").catch(() => null);
     if (res?.ok) {
       const d = await res.json();
-      setData((prev) => ({ ...prev, ...d }));
+      const p = d.profile ?? {};
+      setData((prev) => ({
+        ...prev,
+        fullName: p.fullName ?? "",
+        phone: p.phone ?? "",
+        city: p.city ?? "",
+        country: p.country ?? "Germany",
+        headline: p.headline ?? "",
+        linkedinUrl: p.linkedinUrl ?? "",
+        githubUrl: p.githubUrl ?? "",
+        xingUrl: p.xingUrl ?? "",
+        portfolioUrl: p.portfolioUrl ?? "",
+        currentRole: p.currentRole ?? "",
+        currentCompany: p.currentCompany ?? "",
+        yearsExperience: p.yearsExperience != null ? String(p.yearsExperience) : "",
+        noticePeriod: p.noticePeriod ?? "",
+        salaryExpectationMin: p.salaryExpectationMin != null ? String(p.salaryExpectationMin) : "",
+        salaryExpectationMax: p.salaryExpectationMax != null ? String(p.salaryExpectationMax) : "",
+        salaryExpectationCurrency: p.salaryExpectationCurrency ?? "EUR",
+        remotePreference: p.remotePreference ?? "",
+        targetRoles: p.targetRoles ?? [],
+        technicalSkills: p.technicalSkills ?? [],
+        professionalSummary: p.professionalSummary ?? "",
+        motivationSummary: p.motivationSummary ?? "",
+      }));
     }
     setLoading(false);
   }, []);
@@ -137,7 +163,12 @@ export function ProfileTab() {
     const res = await fetch("/api/settings/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
+      body: JSON.stringify({
+        ...data,
+        yearsExperience: data.yearsExperience ? parseInt(data.yearsExperience) : undefined,
+        salaryExpectationMin: data.salaryExpectationMin ? parseInt(data.salaryExpectationMin) : undefined,
+        salaryExpectationMax: data.salaryExpectationMax ? parseInt(data.salaryExpectationMax) : undefined,
+      }),
     });
     if (res.ok) {
       setSaved(true);
@@ -172,60 +203,75 @@ export function ProfileTab() {
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Full Name">
-            <input className={inputStyle.base} style={inputStyle.bg} value={data.fullName}
+            <input className={inputBase} style={inputStyle} value={data.fullName}
               onChange={(e) => set("fullName", e.target.value)} onFocus={focus} onBlur={blur} />
           </Field>
           <Field label="Phone">
-            <input className={inputStyle.base} style={inputStyle.bg} value={data.phone}
-              onChange={(e) => set("phone", e.target.value)} onFocus={focus} onBlur={blur} placeholder="+1 555 000 0000" />
+            <input className={inputBase} style={inputStyle} value={data.phone}
+              onChange={(e) => set("phone", e.target.value)} onFocus={focus} onBlur={blur} placeholder="+49 151 000 0000" />
           </Field>
           <Field label="Headline">
-            <input className={inputStyle.base} style={inputStyle.bg} value={data.headline}
-              onChange={(e) => set("headline", e.target.value)} onFocus={focus} onBlur={blur} placeholder="Senior AI Engineer" />
+            <input className={inputBase} style={inputStyle} value={data.headline}
+              onChange={(e) => set("headline", e.target.value)} onFocus={focus} onBlur={blur} placeholder="Senior Software Engineer" />
           </Field>
-          <Field label="Location">
-            <input className={inputStyle.base} style={inputStyle.bg} value={data.location}
-              onChange={(e) => set("location", e.target.value)} onFocus={focus} onBlur={blur} placeholder="San Francisco, CA" />
+          <Field label="City">
+            <input className={inputBase} style={inputStyle} value={data.city}
+              onChange={(e) => set("city", e.target.value)} onFocus={focus} onBlur={blur} placeholder="Berlin" />
           </Field>
+          <Field label="Country">
+            <input className={inputBase} style={inputStyle} value={data.country}
+              onChange={(e) => set("country", e.target.value)} onFocus={focus} onBlur={blur} placeholder="Germany" />
+          </Field>
+        </div>
+      </section>
+
+      {/* Online presence */}
+      <section>
+        <p className="text-xs font-mono uppercase tracking-widest mb-4 pb-2 border-b-2" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>
+          Online Presence
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="LinkedIn URL">
-            <input className={inputStyle.base} style={inputStyle.bg} value={data.linkedin}
-              onChange={(e) => set("linkedin", e.target.value)} onFocus={focus} onBlur={blur} placeholder="linkedin.com/in/you" />
+            <input className={inputBase} style={inputStyle} value={data.linkedinUrl}
+              onChange={(e) => set("linkedinUrl", e.target.value)} onFocus={focus} onBlur={blur} placeholder="linkedin.com/in/you" />
           </Field>
-          <Field label="GitHub">
-            <input className={inputStyle.base} style={inputStyle.bg} value={data.github}
-              onChange={(e) => set("github", e.target.value)} onFocus={focus} onBlur={blur} placeholder="github.com/you" />
+          <Field label="GitHub URL">
+            <input className={inputBase} style={inputStyle} value={data.githubUrl}
+              onChange={(e) => set("githubUrl", e.target.value)} onFocus={focus} onBlur={blur} placeholder="github.com/you" />
+          </Field>
+          <Field label="Xing URL">
+            <input className={inputBase} style={inputStyle} value={data.xingUrl}
+              onChange={(e) => set("xingUrl", e.target.value)} onFocus={focus} onBlur={blur} placeholder="xing.com/profile/you" />
           </Field>
           <Field label="Portfolio URL">
-            <input className={`${inputStyle.base} sm:col-span-2`} style={inputStyle.bg} value={data.portfolioUrl}
+            <input className={inputBase} style={inputStyle} value={data.portfolioUrl}
               onChange={(e) => set("portfolioUrl", e.target.value)} onFocus={focus} onBlur={blur} placeholder="https://you.com" />
           </Field>
         </div>
       </section>
 
-      {/* Targets */}
+      {/* Professional */}
       <section>
         <p className="text-xs font-mono uppercase tracking-widest mb-4 pb-2 border-b-2" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>
-          Job Targets
+          Professional
         </p>
-        <div className="space-y-4">
-          <TagInput label="Target Roles" values={data.targetRoles} onChange={(v) => set("targetRoles", v)}
-            placeholder="Senior Backend Engineer, AI Product Manager..." />
-          <TagInput label="Archetypes" values={data.archetypes} onChange={(v) => set("archetypes", v)}
-            placeholder="Builder, Strategist, Operator..." />
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Seniority">
-              <select className={inputStyle.base} style={inputStyle.bg} value={data.seniority}
-                onChange={(e) => set("seniority", e.target.value)} onFocus={focus} onBlur={blur}>
-                {SENIORITY_OPTIONS.map((o) => <option key={o}>{o}</option>)}
-              </select>
-            </Field>
-            <Field label="Remote Preference">
-              <select className={inputStyle.base} style={inputStyle.bg} value={data.remotePreference}
-                onChange={(e) => set("remotePreference", e.target.value)} onFocus={focus} onBlur={blur}>
-                {REMOTE_OPTIONS.map((o) => <option key={o}>{o}</option>)}
-              </select>
-            </Field>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="Current Role">
+            <input className={inputBase} style={inputStyle} value={data.currentRole}
+              onChange={(e) => set("currentRole", e.target.value)} onFocus={focus} onBlur={blur} placeholder="Senior Engineer" />
+          </Field>
+          <Field label="Current Company">
+            <input className={inputBase} style={inputStyle} value={data.currentCompany}
+              onChange={(e) => set("currentCompany", e.target.value)} onFocus={focus} onBlur={blur} placeholder="Acme GmbH" />
+          </Field>
+          <Field label="Years of Experience">
+            <input type="number" min={0} max={50} className={inputBase} style={inputStyle} value={data.yearsExperience}
+              onChange={(e) => set("yearsExperience", e.target.value)} onFocus={focus} onBlur={blur} placeholder="5" />
+          </Field>
+          <Field label="Notice Period">
+            <input className={inputBase} style={inputStyle} value={data.noticePeriod}
+              onChange={(e) => set("noticePeriod", e.target.value)} onFocus={focus} onBlur={blur} placeholder="3 months" />
+          </Field>
         </div>
       </section>
 
@@ -235,61 +281,73 @@ export function ProfileTab() {
           Compensation
         </p>
         <div className="grid grid-cols-3 gap-4">
-          <Field label="Min">
-            <input className={inputStyle.base} style={inputStyle.bg} value={data.compensationMin}
-              onChange={(e) => set("compensationMin", e.target.value)} onFocus={focus} onBlur={blur} placeholder="120000" />
+          <Field label="Min (gross/year)">
+            <input className={inputBase} style={inputStyle} value={data.salaryExpectationMin}
+              onChange={(e) => set("salaryExpectationMin", e.target.value)} onFocus={focus} onBlur={blur} placeholder="70000" />
           </Field>
-          <Field label="Max">
-            <input className={inputStyle.base} style={inputStyle.bg} value={data.compensationMax}
-              onChange={(e) => set("compensationMax", e.target.value)} onFocus={focus} onBlur={blur} placeholder="180000" />
+          <Field label="Max (gross/year)">
+            <input className={inputBase} style={inputStyle} value={data.salaryExpectationMax}
+              onChange={(e) => set("salaryExpectationMax", e.target.value)} onFocus={focus} onBlur={blur} placeholder="100000" />
           </Field>
           <Field label="Currency">
-            <select className={inputStyle.base} style={inputStyle.bg} value={data.compensationCurrency}
-              onChange={(e) => set("compensationCurrency", e.target.value)} onFocus={focus} onBlur={blur}>
+            <select className={inputBase} style={inputStyle} value={data.salaryExpectationCurrency}
+              onChange={(e) => set("salaryExpectationCurrency", e.target.value)} onFocus={focus} onBlur={blur}>
               {CURRENCY_OPTIONS.map((o) => <option key={o}>{o}</option>)}
+            </select>
+          </Field>
+        </div>
+        <div className="mt-4">
+          <Field label="Remote preference">
+            <select className={inputBase} style={inputStyle} value={data.remotePreference}
+              onChange={(e) => set("remotePreference", e.target.value)} onFocus={focus} onBlur={blur}>
+              <option value="">Not set</option>
+              {REMOTE_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
             </select>
           </Field>
         </div>
       </section>
 
-      {/* Narrative */}
+      {/* Job targets */}
       <section>
         <p className="text-xs font-mono uppercase tracking-widest mb-4 pb-2 border-b-2" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>
-          Narrative
+          Job Targets
         </p>
         <div className="space-y-4">
-          <TagInput label="Superpowers" values={data.superpowers} onChange={(v) => set("superpowers", v)}
-            placeholder="AI systems design, rapid prototyping..." />
-          <Field label="Summary / Narrative">
+          <TagInput label="Target Roles" values={data.targetRoles} onChange={(v) => set("targetRoles", v)}
+            placeholder="Backend Engineer, AI Product Manager..." />
+          <TagInput label="Technical Skills" values={data.technicalSkills} onChange={(v) => set("technicalSkills", v)}
+            placeholder="TypeScript, Python, React..." />
+        </div>
+      </section>
+
+      {/* Summary */}
+      <section>
+        <p className="text-xs font-mono uppercase tracking-widest mb-4 pb-2 border-b-2" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>
+          Summaries
+        </p>
+        <div className="space-y-4">
+          <Field label="Professional summary">
             <textarea
               rows={4}
               className="w-full border-2 px-3 py-2.5 text-sm font-mono resize-none outline-none transition-colors"
               style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--fg)" }}
-              value={data.narrative}
-              onChange={(e) => set("narrative", e.target.value)}
+              value={data.professionalSummary}
+              onChange={(e) => set("professionalSummary", e.target.value)}
               onFocus={focus} onBlur={blur}
-              placeholder="What makes you unique? What's your career story?"
+              placeholder="Your background, expertise, and what you bring to the table."
             />
           </Field>
-        </div>
-      </section>
-
-      {/* Search */}
-      <section>
-        <p className="text-xs font-mono uppercase tracking-widest mb-4 pb-2 border-b-2" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>
-          Search Settings
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Min Score to Apply (0–5)">
-            <input type="number" min={0} max={5} step={0.5}
-              className={inputStyle.base} style={inputStyle.bg}
-              value={data.minScore} onChange={(e) => set("minScore", parseFloat(e.target.value) || 0)}
-              onFocus={focus} onBlur={blur} />
+          <Field label="Motivation / cover letter template">
+            <textarea
+              rows={4}
+              className="w-full border-2 px-3 py-2.5 text-sm font-mono resize-none outline-none transition-colors"
+              style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--fg)" }}
+              value={data.motivationSummary}
+              onChange={(e) => set("motivationSummary", e.target.value)}
+              onFocus={focus} onBlur={blur}
+              placeholder="Why you are interested in this type of role. Used to pre-fill motivation fields in applications."
+            />
           </Field>
-          <div className="sm:col-span-2">
-            <TagInput label="Search Keywords" values={data.keywords} onChange={(v) => set("keywords", v)}
-              placeholder="machine learning, LLM, TypeScript..." />
-          </div>
         </div>
       </section>
 

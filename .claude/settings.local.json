@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc:*)",
+      "Bash(npm install:*)",
+      "Bash(node -e \"const { PDFStream } = require\\('pdf-lib'\\); console.log\\(Object.getOwnPropertyNames\\(PDFStream.prototype\\)\\)\")",
+      "Bash(node -e \"const lib = require\\('pdf-lib'\\); console.log\\(Object.keys\\(lib\\).filter\\(k => k.includes\\('Stream'\\) || k.includes\\('Raw'\\)\\)\\)\")",
+      "Bash(node -e \"const { PDFRawStream } = require\\('pdf-lib'\\); console.log\\(Object.getOwnPropertyNames\\(PDFRawStream.prototype\\)\\)\")",
+      "Bash(node -e \"const { PDFContext, PDFDict, PDFRawStream } = require\\('pdf-lib'\\); const proto = Object.getOwnPropertyNames\\(PDFContext.prototype\\); console.log\\(proto.filter\\(m => m.includes\\('stream'\\) || m.includes\\('Stream'\\) || m.includes\\('flate'\\) || m.includes\\('register'\\) || m.includes\\('assign'\\)\\)\\)\")",
+      "Bash(node -e ':*)"
+    ]
+  }
+}

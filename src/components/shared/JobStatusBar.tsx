@@ -12,12 +12,11 @@ interface ActiveJob {
 
 function estimateLabel(type: string) {
   const labels: Record<string, string> = {
-    evaluate: "Evaluating offer",
-    scan: "Scanning portals",
-    batch: "Batch processing",
-    "interview-prep": "Preparing interview intel",
-    pdf: "Generating CV",
-    pipeline: "Processing pipeline",
+    evaluate: "Evaluating job",
+    "craft-cv": "Crafting CV",
+    "cover-letter": "Writing cover letter",
+    search: "Searching jobs",
+    apply: "Applying to job",
   };
   return labels[type] ?? "Running";
 }

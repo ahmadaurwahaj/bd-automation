@@ -1,35 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { Briefcase, Radar, GitBranch } from "lucide-react";
+import { Briefcase, FilePen, Settings } from "lucide-react";
 
-interface QuickActionsProps {
-  pipelineCount: number;
-}
-
-export function QuickActions({ pipelineCount }: QuickActionsProps) {
+export function QuickActions() {
   const actions = [
     {
       icon: Briefcase,
-      label: "Evaluate New Offer",
-      description: "Paste a URL or JD and let Claude score it",
-      href: "/evaluate",
+      label: "Browse Jobs",
+      description: "View your tracked jobs and apply",
+      href: "/jobs",
       accent: true,
     },
     {
-      icon: Radar,
-      label: "Scan Portals",
-      description: "Discover new openings at 45+ companies",
-      href: "/scan",
+      icon: FilePen,
+      label: "Add a Job",
+      description: "Track a new job and craft a tailored CV",
+      href: "/jobs",
       accent: false,
     },
     {
-      icon: GitBranch,
-      label: pipelineCount > 0 ? `Process Pipeline (${pipelineCount})` : "Process Pipeline",
-      description: "Evaluate all pending URLs in your inbox",
-      href: "/pipeline",
+      icon: Settings,
+      label: "Profile & CV",
+      description: "Update your profile and base CV",
+      href: "/settings",
       accent: false,
-      badge: pipelineCount > 0 ? pipelineCount : null,
     },
   ];
 
@@ -66,14 +61,6 @@ export function QuickActions({ pipelineCount }: QuickActionsProps) {
           >
             <div className="flex items-center justify-between">
               <Icon size={18} style={{ color: action.accent ? "var(--accent-fg)" : "var(--accent)" }} />
-              {action.badge && (
-                <span
-                  className="text-xs font-mono px-1.5 py-0.5 border"
-                  style={{ background: "var(--fg)", color: "var(--bg)", borderColor: "var(--fg)" }}
-                >
-                  {action.badge}
-                </span>
-              )}
             </div>
             <div>
               <p className="font-semibold text-sm">{action.label}</p>

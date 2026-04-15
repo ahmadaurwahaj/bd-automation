@@ -6,15 +6,8 @@ import { signOut } from "next-auth/react";
 import {
   LayoutDashboard,
   Briefcase,
-  TableProperties,
-  GitBranch,
-  FileText,
-  Radar,
-  Layers,
-  MessagesSquare,
   Settings,
   LogOut,
-  Plus,
   X,
   Menu,
   Search,
@@ -28,7 +21,6 @@ interface NavUser {
 
 interface SidebarNavProps {
   user: NavUser;
-  pipelineCount?: number;
   onCommandPalette?: () => void;
   open: boolean;
   onClose: () => void;
@@ -37,27 +29,16 @@ interface SidebarNavProps {
 
 const mainNav = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Evaluate Offer", href: "/evaluate", icon: Briefcase, action: true },
-  { label: "Applications", href: "/tracker", icon: TableProperties },
-  { label: "Pipeline", href: "/pipeline", icon: GitBranch, badge: true },
-  { label: "Reports", href: "/reports", icon: FileText },
-];
-
-const toolNav = [
-  { label: "Portal Scanner", href: "/scan", icon: Radar },
-  { label: "Batch Process", href: "/batch", icon: Layers },
-  { label: "Interview Prep", href: "/interview-prep", icon: MessagesSquare },
+  { label: "Jobs", href: "/jobs", icon: Briefcase },
 ];
 
 function NavContent({
   user,
-  pipelineCount,
   onCommandPalette,
   onClose,
   isActive,
 }: {
   user: NavUser;
-  pipelineCount: number;
   onCommandPalette?: () => void;
   onClose: () => void;
   isActive: (href: string) => boolean;
@@ -92,16 +73,7 @@ function NavContent({
       {/* Search / Cmd+K trigger */}
       <button
         onClick={() => { onClose(); onCommandPalette?.(); }}
-        className="mx-3 mt-3 px-3 py-2 border-2 flex items-center gap-2 transition-all group"
-        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.borderColor = "var(--accent)";
-          e.currentTarget.style.background = "var(--surface)";
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.borderColor = "var(--border)";
-          e.currentTarget.style.background = "var(--surface)";
-        }}
+        className="mx-3 mt-3 px-3 py-2 border-2 flex items-center gap-2 transition-all border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)]"
       >
         <Search size={13} style={{ color: "var(--muted)", flexShrink: 0 }} />
         <span className="flex-1 text-left text-xs font-mono" style={{ color: "var(--muted)" }}>
@@ -117,81 +89,7 @@ function NavContent({
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">
-        <p className="text-xs font-mono uppercase tracking-widest px-2 mb-2" style={{ color: "var(--muted)" }}>
-          Search
-        </p>
-
         {mainNav.map((item) => {
-          const active = isActive(item.href);
-          const Icon = item.icon;
-          return (
-            <div key={item.href} className="flex items-center gap-1">
-              <Link
-                href={item.href}
-                onClick={onClose}
-                className="flex-1 flex items-center gap-2 px-2 py-2 text-sm border-l-2 transition-colors"
-                style={{
-                  color: active ? "var(--fg)" : "var(--muted)",
-                  borderColor: active ? "var(--accent)" : "transparent",
-                  background: active ? "var(--surface-2)" : "transparent",
-                  fontWeight: active ? 600 : 400,
-                }}
-                onMouseEnter={(e) => {
-                  if (!active) {
-                    e.currentTarget.style.borderColor = "var(--accent)";
-                    e.currentTarget.style.background = "var(--surface-2)";
-                    e.currentTarget.style.color = "var(--fg)";
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!active) {
-                    e.currentTarget.style.borderColor = "transparent";
-                    e.currentTarget.style.background = "transparent";
-                    e.currentTarget.style.color = "var(--muted)";
-                  }
-                }}
-              >
-                <Icon size={14} style={{ flexShrink: 0 }} />
-                <span className="flex-1">{item.label}</span>
-                {item.badge && pipelineCount > 0 && (
-                  <span
-                    className="text-xs font-mono px-1.5 py-0.5 border"
-                    style={{ background: "var(--accent)", color: "var(--accent-fg)", borderColor: "var(--accent)" }}
-                  >
-                    {pipelineCount}
-                  </span>
-                )}
-              </Link>
-              {item.action && (
-                <Link
-                  href="/evaluate"
-                  onClick={onClose}
-                  className="p-1.5 border-2 transition-colors"
-                  title="Evaluate new offer"
-                  style={{ borderColor: "var(--border)", color: "var(--muted)" }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = "var(--accent)";
-                    e.currentTarget.style.color = "var(--accent)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.borderColor = "var(--border)";
-                    e.currentTarget.style.color = "var(--muted)";
-                  }}
-                >
-                  <Plus size={12} />
-                </Link>
-              )}
-            </div>
-          );
-        })}
-
-        <div className="my-4 border-t-2" style={{ borderColor: "var(--border)" }} />
-
-        <p className="text-xs font-mono uppercase tracking-widest px-2 mb-2" style={{ color: "var(--muted)" }}>
-          Tools
-        </p>
-
-        {toolNav.map((item) => {
           const active = isActive(item.href);
           const Icon = item.icon;
           return (
@@ -199,27 +97,12 @@ function NavContent({
               key={item.href}
               href={item.href}
               onClick={onClose}
-              className="flex items-center gap-2 px-2 py-2 text-sm border-l-2 transition-colors"
-              style={{
-                color: active ? "var(--fg)" : "var(--muted)",
-                borderColor: active ? "var(--accent)" : "transparent",
-                background: active ? "var(--surface-2)" : "transparent",
-                fontWeight: active ? 600 : 400,
-              }}
-              onMouseEnter={(e) => {
-                if (!active) {
-                  e.currentTarget.style.borderColor = "var(--accent)";
-                  e.currentTarget.style.background = "var(--surface-2)";
-                  e.currentTarget.style.color = "var(--fg)";
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (!active) {
-                  e.currentTarget.style.borderColor = "transparent";
-                  e.currentTarget.style.background = "transparent";
-                  e.currentTarget.style.color = "var(--muted)";
-                }
-              }}
+              className={`flex items-center gap-2 px-2 py-2 text-sm border-l-2 transition-colors ${
+                active
+                  ? "border-[var(--accent)] bg-[var(--surface-2)] text-[var(--fg)]"
+                  : "border-transparent bg-transparent text-[var(--muted)] hover:border-[var(--accent)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
+              }`}
+              style={{ fontWeight: active ? 600 : 400 }}
             >
               <Icon size={14} style={{ flexShrink: 0 }} />
               {item.label}
@@ -233,42 +116,18 @@ function NavContent({
         <Link
           href="/settings"
           onClick={onClose}
-          className="flex items-center gap-2 px-2 py-2 text-sm border-l-2 transition-colors"
-          style={{
-            color: isActive("/settings") ? "var(--fg)" : "var(--muted)",
-            borderColor: isActive("/settings") ? "var(--accent)" : "transparent",
-            background: isActive("/settings") ? "var(--surface-2)" : "transparent",
-          }}
-          onMouseEnter={(e) => {
-            if (!isActive("/settings")) {
-              e.currentTarget.style.borderColor = "var(--accent)";
-              e.currentTarget.style.background = "var(--surface-2)";
-              e.currentTarget.style.color = "var(--fg)";
-            }
-          }}
-          onMouseLeave={(e) => {
-            if (!isActive("/settings")) {
-              e.currentTarget.style.borderColor = "transparent";
-              e.currentTarget.style.background = "transparent";
-              e.currentTarget.style.color = "var(--muted)";
-            }
-          }}
+          className={`flex items-center gap-2 px-2 py-2 text-sm border-l-2 transition-colors ${
+            isActive("/settings")
+              ? "border-[var(--accent)] bg-[var(--surface-2)] text-[var(--fg)]"
+              : "border-transparent bg-transparent text-[var(--muted)] hover:border-[var(--accent)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
+          }`}
         >
           <Settings size={14} />
           Settings
         </Link>
         <button
           onClick={() => signOut({ callbackUrl: "/login" })}
-          className="w-full flex items-center gap-2 px-2 py-2 text-sm border-l-2 border-transparent transition-colors"
-          style={{ color: "var(--muted)" }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = "var(--negative)";
-            e.currentTarget.style.color = "var(--negative)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = "transparent";
-            e.currentTarget.style.color = "var(--muted)";
-          }}
+          className="w-full flex items-center gap-2 px-2 py-2 text-sm border-l-2 border-transparent transition-colors text-[var(--muted)] hover:border-[var(--negative)] hover:text-[var(--negative)]"
         >
           <LogOut size={14} />
           Sign out
@@ -278,7 +137,7 @@ function NavContent({
   );
 }
 
-export function SidebarNav({ user, pipelineCount = 0, onCommandPalette, open, onClose, onOpen }: SidebarNavProps) {
+export function SidebarNav({ user, onCommandPalette, open, onClose, onOpen }: SidebarNavProps) {
   const pathname = usePathname();
 
   const isActive = (href: string) =>
@@ -293,7 +152,7 @@ export function SidebarNav({ user, pipelineCount = 0, onCommandPalette, open, on
       >
         <NavContent
           user={user}
-          pipelineCount={pipelineCount}
+
           onCommandPalette={onCommandPalette}
           onClose={() => {}}
           isActive={isActive}
@@ -314,10 +173,7 @@ export function SidebarNav({ user, pipelineCount = 0, onCommandPalette, open, on
         <div className="flex-1" />
         <button
           onClick={onCommandPalette}
-          className="flex items-center gap-1.5 text-xs font-mono px-2 py-1.5 border-2 transition-colors"
-          style={{ borderColor: "var(--border)", color: "var(--muted)", background: "var(--surface)" }}
-          onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--accent)"; e.currentTarget.style.color = "var(--fg)"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--muted)"; }}
+          className="flex items-center gap-1.5 text-xs font-mono px-2 py-1.5 border-2 transition-colors border-[var(--border)] text-[var(--muted)] bg-[var(--surface)] hover:border-[var(--accent)] hover:text-[var(--fg)]"
         >
           <Search size={13} />
           <span>⌘K</span>
@@ -345,7 +201,7 @@ export function SidebarNav({ user, pipelineCount = 0, onCommandPalette, open, on
       >
         <NavContent
           user={user}
-          pipelineCount={pipelineCount}
+
           onCommandPalette={onCommandPalette}
           onClose={onClose}
           isActive={isActive}
