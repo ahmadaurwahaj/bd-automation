@@ -5,51 +5,66 @@ This version has breaking changes — APIs, conventions, and file structure may 
 <!-- END:nextjs-agent-rules -->
 
 <!-- BEGIN:design-system -->
-# Design System — Dossier
+# Design System — Dossier v2
 
 ## Identity
 - App name: **Dossier**
-- Always render the brand name in `font-mono uppercase tracking-widest` styled with `color: var(--accent)`
+- Render the brand name in Cormorant Garamond serif (`var(--font-cormorant)`) at font-weight 500
+- The logo is an SVG icon (D letterform in a teal rounded rect) rendered inline next to the wordmark
 
-## Color Palette (Foam)
+## Color Palette
 All colors are CSS variables defined in `src/app/globals.css`. NEVER hardcode hex values — always use these variables:
 
 | Variable | Value | Usage |
 |----------|-------|-------|
-| `--bg` | `#edfaf5` | Page background |
-| `--bg-2` | `#d4f2e6` | Sidebar, secondary panels |
-| `--surface` | `#f8fefb` | Cards, inputs, elevated surfaces |
-| `--surface-2` | `#e2f5ec` | Hover states on surfaces |
-| `--border` | `#a8dfc8` | Default border color |
-| `--border-strong` | `#7ec8b0` | Emphasized borders |
-| `--fg` | `#052a1e` | Primary text |
-| `--muted` | `#508070` | Secondary text, labels, placeholders |
-| `--accent` | `#00c9a0` | Primary accent (electric teal) |
-| `--accent-fg` | `#052a1e` | Text on accent-colored backgrounds |
-| `--accent-hover` | `#00b890` | Accent hover state |
-| `--positive` | `#00e07a` | Success, high scores |
-| `--negative` | `#ff4560` | Errors, low scores |
-| `--negative-bg` | `#fff0f2` | Error message backgrounds |
+| `--bg` | `#F4F0E8` | Page background (warm cream) |
+| `--bg-2` | `#FEFCF8` | Sidebar, secondary panels (near white) |
+| `--surface` | `#FFFFFF` | Cards, inputs, elevated surfaces |
+| `--surface-2` | `#EBF3F6` | Active states, light teal hover |
+| `--border` | `rgba(24,20,14,0.08)` | Default border — very subtle |
+| `--border-strong` | `rgba(24,20,14,0.15)` | Emphasized borders |
+| `--fg` | `#18140E` | Primary text |
+| `--muted` | `#8A7D6B` | Secondary text, labels, placeholders |
+| `--accent` | `#1B4A5C` | Brand/interactive teal — active states, links |
+| `--accent-fg` | `#FFFFFF` | Text on accent backgrounds |
+| `--accent-hover` | `#0F2E3A` | Accent hover |
+| `--accent-light` | `#EBF3F6` | Light teal bg for active pills/badges |
+| `--cta` | `#BF5B27` | Primary CTA buttons (rust/amber) |
+| `--cta-hover` | `#A84F22` | CTA hover |
+| `--cta-light` | `#FBF0E9` | Light rust bg for badges |
+| `--cta-fg` | `#FFFFFF` | Text on CTA backgrounds |
+| `--positive` | `#2A7A4A` | Success, matched requirements |
+| `--positive-bg` | `#EEFBF3` | Success background |
+| `--negative` | `#C0392B` | Errors, rejections |
+| `--negative-bg` | `#FFF0EF` | Error background |
+| `--shadow` | multi-layer | `0 1px 4px rgba(24,20,14,0.04), 0 6px 24px rgba(24,20,14,0.06)` |
+| `--shadow-sm` | multi-layer | `0 1px 3px rgba(24,20,14,0.05), 0 4px 12px rgba(24,20,14,0.05)` |
 
-## Geometry — CRITICAL
-- **Border radius: 0px on everything.** The global CSS reset enforces `border-radius: 0 !important`. Never add `rounded-*` Tailwind classes — they will be overridden and create confusion.
-- **Border width: never 0.** Borders must be visible. Use `border-2` (2px) as the standard. Use `border-4` only for strong emphasis (e.g. left accent bars).
-- Structural dividers use `border-t-2` or `border-b-2` with `var(--border)`.
+## Geometry
+- **Border radius: 8–12px.** Cards use `borderRadius: 12`, buttons use `borderRadius: 8`, badges use `borderRadius: 5–6`. Use inline `style={{ borderRadius: N }}` — do NOT use `rounded-*` Tailwind classes (conflicts with other resets).
+- **Border width: 1px.** Use `border: "1px solid var(--border)"` inline. Structural dividers use `borderBottom: "1px solid var(--border)"`.
+- Cards always have `boxShadow: "var(--shadow)"` or `"var(--shadow-sm)"`.
 
 ## Typography
-- **Font sans:** Inter (`var(--font-inter)`) — body text, UI labels
-- **Font mono:** JetBrains Mono (`var(--font-jetbrains-mono)`) — data, numbers, scores, labels, brand name, section headings
-- **Section/field labels:** always `text-xs font-mono uppercase tracking-widest` in `var(--muted)`
-- **Page titles:** `text-3xl font-semibold tracking-tight` in `var(--fg)`
-- **Data values (scores, counts):** `font-mono` always
+- **Font sans:** Plus Jakarta Sans (`var(--font-plus-jakarta)`) — body text, UI labels, nav
+- **Font serif:** Cormorant Garamond (`var(--font-cormorant)`) — page titles, large editorial numbers, brand name
+- **Font mono:** JetBrains Mono (`var(--font-jetbrains-mono)`) — code, dates, keyboard shortcuts
+- **Page titles:** `fontFamily: "var(--font-cormorant), Georgia, serif"`, `fontSize: 32-40px`, `fontWeight: 400`, `letterSpacing: "-0.5px"`, `fontStyle: "italic"` (with non-italic bold key word)
+- **Section/field labels:** `fontSize: 11`, `fontWeight: 600`, `color: "var(--muted)"`, `textTransform: "uppercase"`, `letterSpacing: "0.08em"` — in Plus Jakarta Sans
+- **Large numbers (KPIs):** `fontFamily: "var(--font-cormorant)"`, `fontSize: 42+`, `fontWeight: 300`, `letterSpacing: "-2px"`
+- **Body/UI text:** Plus Jakarta Sans, `fontSize: 13–14px`
 
 ## Component Patterns
 
 ### Inputs
 ```tsx
 <input
-  className="w-full border-2 px-3 py-2.5 text-sm outline-none font-mono transition-colors"
-  style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--fg)" }}
+  style={{
+    width: "100%", border: "1px solid var(--border)", borderRadius: 8,
+    padding: "10px 14px", fontSize: 14, outline: "none",
+    background: "var(--surface)", color: "var(--fg)",
+    transition: "border-color 0.15s", boxShadow: "var(--shadow-sm)",
+  }}
   onFocus={(e) => (e.target.style.borderColor = "var(--accent)")}
   onBlur={(e) => (e.target.style.borderColor = "var(--border)")}
 />
@@ -57,98 +72,131 @@ All colors are CSS variables defined in `src/app/globals.css`. NEVER hardcode he
 
 ### Labels (above inputs)
 ```tsx
-<label className="block text-xs font-mono uppercase tracking-wider mb-2" style={{ color: "var(--muted)" }}>
+<label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>
   Field name
 </label>
 ```
 
-### Primary button
+### Primary CTA button (rust)
 ```tsx
 <button
-  className="px-5 py-2.5 text-sm font-semibold tracking-wide transition-colors disabled:opacity-50"
-  style={{ background: "var(--accent)", color: "var(--accent-fg)" }}
-  onMouseEnter={(e) => (e.currentTarget.style.background = "var(--accent-hover)")}
-  onMouseLeave={(e) => (e.currentTarget.style.background = "var(--accent)")}
+  style={{ padding: "10px 20px", borderRadius: 8, border: "none", cursor: "pointer",
+    background: "var(--cta)", color: "var(--cta-fg)", fontSize: 14, fontWeight: 600,
+    boxShadow: "0 2px 8px rgba(191,91,39,0.28)", transition: "background 0.15s" }}
+  onMouseEnter={(e) => (e.currentTarget.style.background = "var(--cta-hover)")}
+  onMouseLeave={(e) => (e.currentTarget.style.background = "var(--cta)")}
 >
   Action →
 </button>
 ```
 
-### Ghost/secondary button
+### Secondary button (teal accent)
 ```tsx
 <button
-  className="px-5 py-2.5 text-sm font-mono border-2 transition-colors"
-  style={{ borderColor: "var(--border)", color: "var(--fg)", background: "transparent" }}
-  onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-2)")}
-  onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+  style={{ padding: "10px 20px", borderRadius: 8,
+    border: "1px solid var(--accent)", cursor: "pointer",
+    background: "var(--accent-light)", color: "var(--accent)",
+    fontSize: 13, fontWeight: 600, transition: "all 0.15s" }}
 >
   Action
 </button>
 ```
 
-### Cards / panels
+### Ghost button
 ```tsx
-<div className="border-2 p-5" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
+<button
+  style={{ padding: "10px 20px", borderRadius: 8,
+    border: "1px solid var(--border)", cursor: "pointer",
+    background: "transparent", color: "var(--muted)",
+    fontSize: 13, fontWeight: 500, transition: "all 0.15s" }}
+  onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(27,74,92,0.3)"; e.currentTarget.style.color = "var(--accent)"; }}
+  onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--muted)"; }}
+>
+  Action
+</button>
 ```
 
-### Left-accent callout (info, notices)
+### Card / panel
 ```tsx
-<div className="border-2 border-l-4 p-4"
-  style={{ borderColor: "var(--border)", borderLeftColor: "var(--accent)", background: "var(--surface)" }}>
+<div style={{
+  background: "var(--surface)", border: "1px solid var(--border)",
+  borderRadius: 12, padding: "24px 26px", boxShadow: "var(--shadow)",
+}}>
+```
+
+### Left-accent callout (AI insights, notices)
+```tsx
+<div style={{
+  background: "var(--surface)", border: "1px solid var(--border)",
+  borderRadius: 12, padding: "18px 24px",
+  borderLeft: "3px solid var(--accent)", boxShadow: "var(--shadow-sm)",
+}}>
 ```
 
 ### Error message
 ```tsx
-<p className="text-xs font-mono border-l-2 pl-3 py-1"
-  style={{ color: "var(--negative)", borderColor: "var(--negative)", background: "var(--negative-bg)" }}>
+<div style={{
+  fontSize: 12, padding: "10px 14px", borderRadius: 8,
+  background: "var(--negative-bg)", color: "var(--negative)",
+  borderLeft: "3px solid var(--negative)",
+}}>
 ```
 
-### Sidebar nav item (with left-bar hover)
+### Badge / status pill
+```tsx
+<span style={{
+  fontSize: 11.5, fontWeight: 600, padding: "3px 8px",
+  borderRadius: 5, background: "var(--accent-light)", color: "var(--accent)",
+}}>
+  Label
+</span>
+```
+
+### Sidebar nav item (rounded, full-bg active)
 ```tsx
 <Link
-  className="flex items-center px-2 py-2 text-sm border-l-2 transition-colors"
-  style={{ color: "var(--fg)", borderColor: "transparent" }}
-  onMouseEnter={(e) => {
-    e.currentTarget.style.borderColor = "var(--accent)";
-    e.currentTarget.style.background = "var(--surface-2)";
+  style={{
+    display: "flex", alignItems: "center", gap: 10,
+    padding: "9px 12px", borderRadius: 8,
+    background: active ? "var(--accent-light)" : "transparent",
+    color: active ? "var(--accent)" : "var(--muted)",
+    fontSize: 13.5, fontWeight: active ? 600 : 400,
+    textDecoration: "none", transition: "all 0.15s",
   }}
-  onMouseLeave={(e) => {
-    e.currentTarget.style.borderColor = "transparent";
-    e.currentTarget.style.background = "transparent";
-  }}
+  onMouseEnter={(e) => { if (!active) { e.currentTarget.style.background = "var(--accent-light)"; e.currentTarget.style.color = "var(--accent)"; }}}
+  onMouseLeave={(e) => { if (!active) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--muted)"; }}}
 >
 ```
 
-### Connected stat block (no gap between cells)
+### Section divider with editorial title
 ```tsx
-<div className="grid grid-cols-4 border-2" style={{ borderColor: "var(--border)" }}>
+<div style={{ borderBottom: "1px solid var(--border)", paddingBottom: 24, marginBottom: 32 }}>
+  <p style={{ fontSize: 12, fontWeight: 500, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>Section name</p>
+  <h1 style={{ fontFamily: "var(--font-cormorant), Georgia, serif", fontSize: 34, fontWeight: 400, fontStyle: "italic", color: "var(--fg)", letterSpacing: "-0.5px" }}>
+    Page <span style={{ fontStyle: "normal", fontWeight: 600 }}>Title</span>
+  </h1>
+</div>
+```
+
+### KPI stat row (editorial large numbers)
+```tsx
+<div style={{ display: "flex", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12, boxShadow: "var(--shadow)", overflow: "hidden" }}>
   {stats.map((s, i) => (
-    <div key={s.label} className="p-5" style={{
-      background: "var(--surface)",
-      borderRight: i < stats.length - 1 ? "2px solid var(--border)" : undefined,
-    }}>
-      <p className="text-xs font-mono uppercase tracking-widest mb-3" style={{ color: "var(--muted)" }}>{s.label}</p>
-      <p className="text-4xl font-semibold font-mono">{s.value}</p>
+    <div key={s.label} style={{ flex: 1, padding: "20px 24px", borderRight: i < stats.length - 1 ? "1px solid var(--border)" : "none" }}>
+      <p style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}>{s.label}</p>
+      <p style={{ fontFamily: "var(--font-cormorant), Georgia, serif", fontSize: 42, fontWeight: 300, color: "var(--fg)", letterSpacing: "-2px", lineHeight: 1 }}>{s.value}</p>
     </div>
   ))}
 </div>
 ```
 
-### Section divider with label
-```tsx
-<div className="border-b-2 pb-6 mb-8" style={{ borderColor: "var(--border)" }}>
-  <p className="text-xs font-mono uppercase tracking-widest mb-1" style={{ color: "var(--muted)" }}>Section name</p>
-  <h1 className="text-3xl font-semibold tracking-tight">Page Title</h1>
-</div>
-```
-
 ## Layout Rules
-- Sidebar: `w-56`, `bg-2` background, `border-r-2`
-- Main content: `bg` background, `p-8`, `max-w-5xl` for content areas
-- Page header always includes: mono uppercase section label + large title + divider line below
-- No box shadows — borders do all the structural work
+- Sidebar: `width: 224`, `bg-2` background, `borderRight: "1px solid var(--border)"`
+- Main content: `bg` background, `p-8 lg:p-10`, `max-w-5xl` for content areas
+- Page header always includes: small uppercase muted label + italic serif title (bold key word) + bottom border
+- Cards use shadows for depth — not heavy borders
 - No gradients on UI elements
-- Tailwind utility classes are fine for spacing/layout; use CSS variables via `style={{}}` for all colors
+- Prefer inline `style={{}}` for all colors and border-radius; Tailwind for spacing/layout only
 <!-- END:design-system -->
 
 <!-- code-review-graph MCP tools -->

@@ -3,16 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import {
-  LayoutDashboard,
-  Briefcase,
-  Bell,
-  Settings,
-  LogOut,
-  X,
-  Menu,
-  Search,
-} from "lucide-react";
+import { LayoutDashboard, Briefcase, Bell, Settings, LogOut, X, Menu } from "lucide-react";
 
 interface NavUser {
   email: string;
@@ -29,68 +20,59 @@ interface SidebarNavProps {
 }
 
 const mainNav = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Jobs", href: "/jobs", icon: Briefcase },
-  { label: "Follow-ups", href: "/followups", icon: Bell },
+  { label: "Dashboard",  href: "/dashboard", icon: LayoutDashboard },
+  { label: "Browse Jobs",href: "/jobs",       icon: Briefcase       },
+  { label: "Follow-ups", href: "/followups",  icon: Bell            },
 ];
+
+function DossierLogo() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" style={{ flexShrink: 0 }}>
+      <rect width="28" height="28" rx="6" fill="#1B4A5C" />
+      <path d="M7 8h8a5 5 0 0 1 0 10H7V8z" fill="none" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+      <line x1="7" y1="14" x2="18" y2="14" stroke="white" strokeWidth="1.8" strokeLinecap="round"/>
+    </svg>
+  );
+}
 
 function NavContent({
   user,
-  onCommandPalette,
   onClose,
   isActive,
 }: {
   user: NavUser;
-  onCommandPalette?: () => void;
   onClose: () => void;
   isActive: (href: string) => boolean;
 }) {
+  const initials = user.name
+    ? user.name.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase()
+    : user.email.slice(0, 2).toUpperCase();
+
   return (
-    <>
-      {/* Brand + user */}
-      <div className="px-5 py-5 border-b-2 flex items-start justify-between" style={{ borderColor: "var(--border)" }}>
-        <div className="min-w-0">
-          <p className="text-xs font-mono uppercase tracking-widest mb-3" style={{ color: "var(--accent)" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "28px 16px" }}>
+
+      {/* Wordmark */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: 34 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "0 8px" }}>
+          <DossierLogo />
+          <span style={{
+            fontFamily: "var(--font-cormorant), Georgia, serif",
+            fontSize: 21, fontWeight: 500, color: "#18140E", letterSpacing: "-0.2px",
+          }}>
             Dossier
-          </p>
-          <p className="text-sm font-semibold truncate" style={{ color: "var(--fg)" }}>
-            {user.name ?? user.email}
-          </p>
-          {user.headline && (
-            <p className="text-xs truncate mt-0.5" style={{ color: "var(--muted)" }}>
-              {user.headline}
-            </p>
-          )}
+          </span>
         </div>
-        {/* Close button — only visible on mobile */}
         <button
           onClick={onClose}
-          className="lg:hidden p-1 mt-0.5 flex-shrink-0"
-          style={{ color: "var(--muted)" }}
+          className="lg:hidden"
+          style={{ color: "#8A7D6B", background: "none", border: "none", cursor: "pointer", padding: 4 }}
         >
           <X size={16} />
         </button>
       </div>
 
-      {/* Search / Cmd+K trigger */}
-      <button
-        onClick={() => { onClose(); onCommandPalette?.(); }}
-        className="mx-3 mt-3 px-3 py-2 border-2 flex items-center gap-2 transition-all border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)]"
-      >
-        <Search size={13} style={{ color: "var(--muted)", flexShrink: 0 }} />
-        <span className="flex-1 text-left text-xs font-mono" style={{ color: "var(--muted)" }}>
-          Search...
-        </span>
-        <kbd
-          className="text-xs font-mono px-1.5 py-0.5 border leading-none"
-          style={{ borderColor: "var(--border)", color: "var(--muted)", background: "var(--bg-2)" }}
-        >
-          ⌘K
-        </kbd>
-      </button>
-
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">
+      <nav style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
         {mainNav.map((item) => {
           const active = isActive(item.href);
           const Icon = item.icon;
@@ -99,47 +81,90 @@ function NavContent({
               key={item.label}
               href={item.href}
               onClick={onClose}
-              className={`flex items-center gap-2 px-2 py-2 text-sm border-l-2 transition-colors ${
-                active
-                  ? "border-[var(--accent)] bg-[var(--surface-2)] text-[var(--fg)]"
-                  : "border-transparent bg-transparent text-[var(--muted)] hover:border-[var(--accent)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
-              }`}
-              style={{ fontWeight: active ? 600 : 400 }}
+              style={{
+                display: "flex", alignItems: "center", gap: 10,
+                padding: "9px 12px", borderRadius: 8,
+                background: active ? "#EBF3F6" : "transparent",
+                color: active ? "#1B4A5C" : "#8A7D6B",
+                fontSize: 13.5, fontWeight: active ? 600 : 400,
+                textDecoration: "none", transition: "all 0.15s",
+              }}
+              onMouseEnter={(e) => {
+                if (!active) {
+                  e.currentTarget.style.background = "#EBF3F6";
+                  e.currentTarget.style.color = "#1B4A5C";
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!active) {
+                  e.currentTarget.style.background = "transparent";
+                  e.currentTarget.style.color = "#8A7D6B";
+                }
+              }}
             >
-              <Icon size={14} style={{ flexShrink: 0 }} />
+              <Icon size={16} style={{ flexShrink: 0 }} />
               {item.label}
             </Link>
           );
         })}
       </nav>
 
-      {/* Footer */}
-      <div className="px-3 py-4 border-t-2 space-y-0.5" style={{ borderColor: "var(--border)" }}>
-        <Link
-          href="/settings"
-          onClick={onClose}
-          className={`flex items-center gap-2 px-2 py-2 text-sm border-l-2 transition-colors ${
-            isActive("/settings")
-              ? "border-[var(--accent)] bg-[var(--surface-2)] text-[var(--fg)]"
-              : "border-transparent bg-transparent text-[var(--muted)] hover:border-[var(--accent)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
-          }`}
-        >
-          <Settings size={14} />
-          Settings
-        </Link>
+      {/* Settings */}
+      <button
+        onClick={async () => { onClose(); window.location.href = "/settings"; }}
+        style={{
+          display: "flex", alignItems: "center", gap: 10,
+          padding: "9px 12px", borderRadius: 8, marginBottom: 8,
+          background: "transparent", color: "#8A7D6B",
+          fontSize: 13.5, fontWeight: 400,
+          border: "none", cursor: "pointer", textAlign: "left", width: "100%",
+          transition: "all 0.15s",
+        }}
+        onMouseEnter={(e) => { e.currentTarget.style.background = "#EBF3F6"; e.currentTarget.style.color = "#1B4A5C"; }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "#8A7D6B"; }}
+      >
+        <Settings size={16} style={{ flexShrink: 0 }} />
+        Settings
+      </button>
+
+      {/* User card */}
+      <div style={{
+        padding: "12px", borderRadius: 10,
+        background: "rgba(24,20,14,0.06)",
+        border: "1px solid rgba(24,20,14,0.08)",
+        display: "flex", alignItems: "center", gap: 10,
+      }}>
+        <div style={{
+          width: 32, height: 32, borderRadius: "50%", flexShrink: 0,
+          background: "#1B4A5C", display: "flex", alignItems: "center",
+          justifyContent: "center", color: "white",
+          fontSize: 11.5, fontWeight: 600, letterSpacing: "0.02em",
+        }}>
+          {initials}
+        </div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: "#18140E", lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {user.name ?? user.email}
+          </div>
+          {user.headline && (
+            <div style={{ fontSize: 11, color: "#8A7D6B", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {user.headline}
+            </div>
+          )}
+        </div>
         <button
           onClick={() => signOut({ callbackUrl: "/login" })}
-          className="w-full flex items-center gap-2 px-2 py-2 text-sm border-l-2 border-transparent transition-colors text-[var(--muted)] hover:border-[var(--negative)] hover:text-[var(--negative)]"
+          style={{ color: "#8A7D6B", flexShrink: 0, background: "none", border: "none", cursor: "pointer", padding: 4 }}
+          title="Sign out"
         >
           <LogOut size={14} />
-          Sign out
         </button>
       </div>
-    </>
+    </div>
   );
 }
 
-export function SidebarNav({ user, onCommandPalette, open, onClose, onOpen }: SidebarNavProps) {
+export function SidebarNav({ user, open, onClose, onOpen }: SidebarNavProps) {
   const pathname = usePathname();
 
   const isActive = (href: string) =>
@@ -147,65 +172,51 @@ export function SidebarNav({ user, onCommandPalette, open, onClose, onOpen }: Si
 
   return (
     <>
-      {/* ── Desktop sidebar (always visible on lg+) ── */}
+      {/* ── Desktop sidebar ── */}
       <aside
-        className="hidden lg:flex w-56 flex-shrink-0 flex-col border-r-2 h-screen"
-        style={{ background: "var(--bg-2)", borderColor: "var(--border)" }}
+        className="hidden lg:flex flex-shrink-0 flex-col h-screen"
+        style={{ width: 224, background: "#FEFCF8", borderRight: "1px solid rgba(24,20,14,0.08)" }}
       >
-        <NavContent
-          user={user}
-
-          onCommandPalette={onCommandPalette}
-          onClose={() => {}}
-          isActive={isActive}
-        />
+        <NavContent user={user} onClose={() => {}} isActive={isActive} />
       </aside>
 
       {/* ── Mobile top bar ── */}
       <div
-        className="lg:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-3 px-4 border-b-2"
-        style={{ background: "var(--bg-2)", borderColor: "var(--border)", height: 52 }}
+        className="lg:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-3 px-4"
+        style={{ background: "#FEFCF8", borderBottom: "1px solid rgba(24,20,14,0.08)", height: 52 }}
       >
-        <button onClick={onOpen} style={{ color: "var(--fg)" }}>
+        <button onClick={onOpen} style={{ color: "#18140E", background: "none", border: "none", cursor: "pointer" }}>
           <Menu size={20} />
         </button>
-        <p className="text-xs font-mono uppercase tracking-widest" style={{ color: "var(--accent)" }}>
-          Dossier
-        </p>
-        <div className="flex-1" />
-        <button
-          onClick={onCommandPalette}
-          className="flex items-center gap-1.5 text-xs font-mono px-2 py-1.5 border-2 transition-colors border-[var(--border)] text-[var(--muted)] bg-[var(--surface)] hover:border-[var(--accent)] hover:text-[var(--fg)]"
-        >
-          <Search size={13} />
-          <span>⌘K</span>
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+          <DossierLogo />
+          <span style={{ fontFamily: "var(--font-cormorant), Georgia, serif", fontSize: 18, fontWeight: 500, color: "#18140E" }}>
+            Dossier
+          </span>
+        </div>
       </div>
 
-      {/* ── Mobile drawer backdrop ── */}
-      <div
-        className="lg:hidden fixed inset-0 z-40"
-        style={{ background: "rgba(5,42,30,0.4)", display: open ? "block" : "none" }}
-        onClick={onClose}
-      />
+      {/* ── Mobile backdrop ── */}
+      {open && (
+        <div
+          className="lg:hidden fixed inset-0 z-40"
+          style={{ background: "rgba(24,20,14,0.4)" }}
+          onClick={onClose}
+        />
+      )}
 
       {/* ── Mobile drawer ── */}
       <aside
-        className="lg:hidden fixed top-0 left-0 bottom-0 z-50 flex flex-col border-r-2 w-64"
+        className="lg:hidden fixed top-0 left-0 bottom-0 z-50 flex flex-col"
         style={{
-          background: "var(--bg-2)",
-          borderColor: "var(--border)",
+          width: 264,
+          background: "#FEFCF8",
+          borderRight: "1px solid rgba(24,20,14,0.08)",
           transform: open ? "translateX(0)" : "translateX(-100%)",
           transition: "transform 0.2s ease",
         }}
       >
-        <NavContent
-          user={user}
-
-          onCommandPalette={onCommandPalette}
-          onClose={onClose}
-          isActive={isActive}
-        />
+        <NavContent user={user} onClose={onClose} isActive={isActive} />
       </aside>
     </>
   );

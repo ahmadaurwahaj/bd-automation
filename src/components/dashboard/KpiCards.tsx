@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { TrendingUp } from "lucide-react";
 
 interface KpiCardsProps {
   total: number;
@@ -18,7 +19,7 @@ function AnimatedNumber({ target, decimals = 0 }: { target: number; decimals?: n
     const start = performance.now();
     const raf = (now: number) => {
       const p = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - p, 3); // ease-out-cubic
+      const eased = 1 - Math.pow(1 - p, 3);
       setVal(eased * target);
       if (p < 1) requestAnimationFrame(raf);
       else setVal(target);
@@ -30,15 +31,16 @@ function AnimatedNumber({ target, decimals = 0 }: { target: number; decimals?: n
 }
 
 const cards = (props: KpiCardsProps) => [
-  { label: "Applications", value: props.total, suffix: "", decimals: 0 },
-  { label: "Applied", value: props.applied, suffix: "", decimals: 0 },
-  { label: "Interviews", value: props.interviews, suffix: "", decimals: 0 },
+  { label: "Applications", value: props.total,        suffix: "",   decimals: 0, color: "var(--accent)" },
+  { label: "Applied",      value: props.applied,      suffix: "",   decimals: 0, color: "var(--cta)"    },
+  { label: "Interviews",   value: props.interviews,   suffix: "",   decimals: 0, color: "var(--muted)"  },
   {
     label: "Avg Score",
     value: props.avgScore ?? 0,
     suffix: props.avgScore !== null ? "/5" : "",
     decimals: 1,
     empty: props.avgScore === null,
+    color: "var(--muted)",
   },
 ];
 
@@ -46,35 +48,56 @@ export function KpiCards(props: KpiCardsProps) {
   const items = cards(props);
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 border-2" style={{ borderColor: "var(--border)" }}>
+    <div
+      className="flex"
+      style={{
+        background: "var(--surface)",
+        border: "1px solid var(--border)",
+        borderRadius: 12,
+        boxShadow: "var(--shadow)",
+        overflow: "hidden",
+      }}
+    >
       {items.map((item, i) => (
         <div
           key={item.label}
-          className={[
-            "p-4 lg:p-5",
-            i % 2 === 0 ? "border-r-2" : "",
-            i < 2 ? "border-b-2 lg:border-b-0" : "",
-            i < 3 ? "lg:border-r-2" : "lg:border-r-0",
-          ].join(" ")}
-          style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+          className="flex-1 p-5 lg:p-6"
+          style={{
+            borderRight: i < items.length - 1 ? "1px solid var(--border)" : "none",
+          }}
         >
-          <p className="text-xs font-mono uppercase tracking-widest mb-2 lg:mb-3" style={{ color: "var(--muted)" }}>
+          <p
+            className="text-xs uppercase tracking-widest mb-3"
+            style={{ color: "var(--muted)", fontWeight: 600 }}
+          >
             {item.label}
           </p>
-          <p className="text-3xl lg:text-4xl font-semibold font-mono" style={{ color: "var(--fg)" }}>
-            {item.empty ? (
+          <p
+            style={{
+              fontFamily: "var(--font-cormorant), Georgia, serif",
+              fontSize: 42,
+              fontWeight: 300,
+              color: "var(--fg)",
+              letterSpacing: "-2px",
+              lineHeight: 1,
+            }}
+          >
+            {"empty" in item && item.empty ? (
               "—"
             ) : (
               <>
                 <AnimatedNumber target={item.value} decimals={item.decimals} />
                 {item.suffix && (
-                  <span className="text-lg lg:text-xl" style={{ color: "var(--muted)" }}>
+                  <span style={{ fontSize: 20, color: "var(--muted)", fontWeight: 300 }}>
                     {item.suffix}
                   </span>
                 )}
               </>
             )}
           </p>
+          <div className="flex items-center gap-1 mt-2" style={{ color: item.color, fontSize: 12, fontWeight: 500 }}>
+            <TrendingUp size={12} />
+          </div>
         </div>
       ))}
     </div>

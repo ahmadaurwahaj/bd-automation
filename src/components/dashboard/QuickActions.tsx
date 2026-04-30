@@ -10,21 +10,21 @@ export function QuickActions() {
       label: "Browse Jobs",
       description: "View your tracked jobs and apply",
       href: "/jobs",
-      accent: true,
+      primary: true,
     },
     {
       icon: FilePen,
       label: "Add a Job",
       description: "Track a new job and craft a tailored CV",
       href: "/jobs?import=1",
-      accent: false,
+      primary: false,
     },
     {
       icon: Settings,
       label: "Profile & CV",
       description: "Update your profile and base CV",
       href: "/settings",
-      accent: false,
+      primary: false,
     },
   ];
 
@@ -36,23 +36,27 @@ export function QuickActions() {
           <Link
             key={action.label}
             href={action.href}
-            className="border-2 p-4 lg:p-5 flex flex-col gap-3 transition-colors group"
+            className="flex flex-col gap-3 transition-all group"
             style={{
-              background: action.accent ? "var(--accent)" : "var(--surface)",
-              borderColor: action.accent ? "var(--accent)" : "var(--border)",
-              color: action.accent ? "var(--accent-fg)" : "var(--fg)",
+              background: action.primary ? "var(--cta)" : "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: 12,
+              padding: "20px 22px",
+              boxShadow: action.primary ? "0 2px 8px rgba(191,91,39,0.25)" : "var(--shadow-sm)",
+              textDecoration: "none",
+              color: action.primary ? "var(--cta-fg)" : "var(--fg)",
             }}
             onMouseEnter={(e) => {
-              if (action.accent) {
-                e.currentTarget.style.background = "var(--accent-hover)";
+              if (action.primary) {
+                e.currentTarget.style.background = "var(--cta-hover)";
               } else {
-                e.currentTarget.style.background = "var(--surface-2)";
-                e.currentTarget.style.borderColor = "var(--accent)";
+                e.currentTarget.style.background = "var(--accent-light)";
+                e.currentTarget.style.borderColor = "rgba(27,74,92,0.2)";
               }
             }}
             onMouseLeave={(e) => {
-              if (action.accent) {
-                e.currentTarget.style.background = "var(--accent)";
+              if (action.primary) {
+                e.currentTarget.style.background = "var(--cta)";
               } else {
                 e.currentTarget.style.background = "var(--surface)";
                 e.currentTarget.style.borderColor = "var(--border)";
@@ -60,14 +64,20 @@ export function QuickActions() {
             }}
           >
             <div className="flex items-center justify-between">
-              <Icon size={18} style={{ color: action.accent ? "var(--accent-fg)" : "var(--accent)" }} />
+              <div style={{
+                width: 36, height: 36, borderRadius: 8,
+                background: action.primary ? "rgba(255,255,255,0.2)" : "var(--accent-light)",
+                display: "flex", alignItems: "center", justifyContent: "center",
+              }}>
+                <Icon size={18} style={{ color: action.primary ? "white" : "var(--accent)" }} />
+              </div>
             </div>
             <div>
-              <p className="font-semibold text-sm">{action.label}</p>
-              <p
-                className="text-xs mt-0.5"
-                style={{ color: action.accent ? "rgba(5,42,30,0.65)" : "var(--muted)" }}
-              >
+              <p style={{ fontWeight: 600, fontSize: 14 }}>{action.label}</p>
+              <p style={{
+                fontSize: 12, marginTop: 3,
+                color: action.primary ? "rgba(255,255,255,0.75)" : "var(--muted)",
+              }}>
                 {action.description}
               </p>
             </div>

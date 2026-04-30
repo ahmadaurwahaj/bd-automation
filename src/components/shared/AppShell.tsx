@@ -18,13 +18,12 @@ export function AppShell({ children, user, userId }: AppShellProps) {
   const openPalette = useCallback(() => { setSidebarOpen(false); setCmdOpen(true); }, []);
   const closePalette = useCallback(() => setCmdOpen(false), []);
 
-  // Global Cmd+K / Ctrl+K handler lives here so it always works
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
         setCmdOpen((prev) => {
-          if (prev) return false; // already open → close
+          if (prev) return false;
           setSidebarOpen(false);
           return true;
         });
@@ -44,7 +43,6 @@ export function AppShell({ children, user, userId }: AppShellProps) {
         onOpen={() => setSidebarOpen(true)}
       />
 
-      {/* Main content — offset top on mobile for the sticky top bar */}
       <div className="flex-1 flex flex-col overflow-hidden">
         <main
           className="flex-1 overflow-y-auto pt-[52px] lg:pt-0"

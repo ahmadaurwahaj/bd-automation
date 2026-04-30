@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { CheckCircle2, AlertTriangle, ExternalLink } from "lucide-react";
+import { CheckCircle2, AlertTriangle, ExternalLink, MapPin, Clock } from "lucide-react";
 import { DeleteJobButton } from "./DeleteJobButton";
 
 const STATUS_COLOR: Record<string, string> = {
@@ -14,6 +14,18 @@ const STATUS_COLOR: Record<string, string> = {
   OFFER:                "var(--positive)",
   REJECTED:             "var(--negative)",
   WITHDRAWN:            "var(--muted)",
+};
+
+const STATUS_BG: Record<string, string> = {
+  NOT_APPLIED:          "rgba(24,20,14,0.05)",
+  CV_READY:             "var(--accent-light)",
+  APPLYING:             "var(--accent-light)",
+  PENDING_CONFIRMATION: "var(--accent-light)",
+  APPLIED:              "var(--positive-bg)",
+  INTERVIEW:            "var(--positive-bg)",
+  OFFER:                "var(--positive-bg)",
+  REJECTED:             "var(--negative-bg)",
+  WITHDRAWN:            "rgba(24,20,14,0.05)",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -72,15 +84,16 @@ export function JobCard({
 }: JobCardProps) {
   const router = useRouter();
   const statusColor = STATUS_COLOR[status] ?? "var(--muted)";
+  const statusBg = STATUS_BG[status] ?? "rgba(24,20,14,0.05)";
   const statusLabel = STATUS_LABEL[status] ?? status;
   const salary = formatSalary(salaryMin, salaryMax, salaryCurrency);
 
-  const tags: { label: string; color: string }[] = [];
-  if (remotePolicy) tags.push({ label: capitalize(remotePolicy), color: "var(--accent)" });
-  if (companyType && companyType !== "other") tags.push({ label: capitalize(companyType), color: "var(--muted)" });
+  const tags: { label: string; color: string; bg: string }[] = [];
+  if (remotePolicy) tags.push({ label: capitalize(remotePolicy), color: "var(--accent)", bg: "var(--accent-light)" });
+  if (companyType && companyType !== "other") tags.push({ label: capitalize(companyType), color: "var(--muted)", bg: "rgba(24,20,14,0.05)" });
   if (postedAt) tags.push({
     label: `Posted ${new Date(postedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
-    color: "var(--muted)",
+    color: "var(--muted)", bg: "rgba(24,20,14,0.05)",
   });
 
   const shownMatches = matchReasons.slice(0, 4);
@@ -90,54 +103,62 @@ export function JobCard({
     <div
       role="article"
       onClick={() => router.push(`/jobs/${id}`)}
-      className="border-2 p-5 cursor-pointer job-card-link"
-      style={{ background: "var(--surface)" }}
+      className="cursor-pointer job-card-link"
+      style={{
+        background: "var(--surface)",
+        border: "1px solid var(--border)",
+        borderRadius: 12,
+        padding: "20px 22px",
+        boxShadow: "var(--shadow-sm)",
+        transition: "box-shadow 0.15s, border-color 0.15s",
+      }}
     >
       {/* ── Top row: title + match score ── */}
       <div className="flex items-start gap-4 mb-3">
         <div className="flex-1 min-w-0">
-          <h2 className="text-base font-semibold tracking-tight leading-snug" style={{ color: "var(--fg)" }}>
+          <h2 style={{ fontSize: 15, fontWeight: 600, color: "var(--fg)", lineHeight: 1.3, marginBottom: 3 }}>
             {title}
           </h2>
-          <p className="text-sm font-semibold mt-0.5" style={{ color: "var(--accent)" }}>{company}</p>
+          <p style={{ fontSize: 13, fontWeight: 600, color: "var(--accent)" }}>{company}</p>
         </div>
 
         {matchScore !== null && (
-          <div
-            className="flex-shrink-0 flex flex-col items-center justify-center border-2 px-3 py-2 min-w-[56px]"
-            style={{
-              borderColor: matchScore >= 80 ? "var(--positive)" : "var(--accent)",
-              background: "var(--surface)",
-            }}
-          >
-            <span
-              className="text-2xl font-semibold font-mono leading-none"
-              style={{ color: matchScore >= 80 ? "var(--positive)" : "var(--accent)" }}
-            >
+          <div style={{
+            flexShrink: 0, display: "flex", flexDirection: "column",
+            alignItems: "center", justifyContent: "center",
+            borderRadius: 8, padding: "8px 14px", minWidth: 56,
+            background: matchScore >= 90 ? "var(--accent-light)" : "var(--cta-light)",
+          }}>
+            <span style={{
+              fontSize: 22, fontWeight: 700, lineHeight: 1,
+              color: matchScore >= 90 ? "var(--accent)" : "var(--cta)",
+            }}>
               {matchScore}
             </span>
-            <span className="text-xs font-mono mt-0.5" style={{ color: "var(--muted)" }}>match</span>
+            <span style={{ fontSize: 10, color: "var(--muted)", marginTop: 2 }}>match</span>
           </div>
         )}
       </div>
 
       {/* ── Tags row ── */}
-      {tags.length > 0 && (
+      {(tags.length > 0 || hasTailoredCV) && (
         <div className="flex flex-wrap gap-1.5 mb-3">
           {tags.map((t) => (
             <span
               key={t.label}
-              className="text-xs font-mono px-2 py-0.5 border"
-              style={{ color: t.color, borderColor: t.color }}
+              style={{
+                fontSize: 11.5, fontWeight: 500, padding: "3px 8px",
+                borderRadius: 5, background: t.bg, color: t.color,
+              }}
             >
               {t.label}
             </span>
           ))}
           {hasTailoredCV && (
-            <span
-              className="text-xs font-mono px-2 py-0.5 border"
-              style={{ color: "var(--positive)", borderColor: "var(--positive)" }}
-            >
+            <span style={{
+              fontSize: 11.5, fontWeight: 600, padding: "3px 8px",
+              borderRadius: 5, background: "var(--positive-bg)", color: "var(--positive)",
+            }}>
               CV Ready
             </span>
           )}
@@ -146,23 +167,28 @@ export function JobCard({
 
       {/* ── Location + salary ── */}
       {(location || salary) && (
-        <p className="text-sm font-mono mb-3" style={{ color: "var(--muted)" }}>
-          {location && <span>{location}</span>}
-          {location && salary && <span className="mx-2" style={{ color: "var(--border-strong)" }}>·</span>}
-          {salary && <span>{salary}</span>}
-        </p>
+        <div className="flex items-center gap-3 mb-3">
+          {location && (
+            <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--muted)" }}>
+              <MapPin size={11} /> {location}
+            </span>
+          )}
+          {salary && (
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>{salary}</span>
+          )}
+        </div>
       )}
 
       {/* ── Matches ── */}
       {shownMatches.length > 0 && (
         <div className="mb-2">
-          <p className="text-xs font-mono uppercase tracking-widest mb-1.5" style={{ color: "var(--muted)" }}>
+          <p style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
             Matches
           </p>
           <ul className="space-y-1">
             {shownMatches.map((r, i) => (
-              <li key={i} className="flex items-start gap-2 text-sm" style={{ color: "var(--fg)" }}>
-                <CheckCircle2 size={14} className="flex-shrink-0 mt-0.5" style={{ color: "var(--positive)" }} />
+              <li key={i} className="flex items-start gap-2" style={{ fontSize: 13, color: "var(--fg)" }}>
+                <CheckCircle2 size={13} className="flex-shrink-0 mt-0.5" style={{ color: "var(--positive)" }} />
                 {r}
               </li>
             ))}
@@ -174,8 +200,8 @@ export function JobCard({
       {shownGaps.length > 0 && (
         <ul className="space-y-1 mb-2">
           {shownGaps.map((g, i) => (
-            <li key={i} className="flex items-start gap-2 text-sm" style={{ color: "var(--muted)" }}>
-              <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" style={{ color: "var(--accent)" }} />
+            <li key={i} className="flex items-start gap-2" style={{ fontSize: 13, color: "var(--muted)" }}>
+              <AlertTriangle size={13} className="flex-shrink-0 mt-0.5" style={{ color: "var(--cta)" }} />
               {g}
             </li>
           ))}
@@ -184,26 +210,29 @@ export function JobCard({
 
       {/* ── Footer ── */}
       <div
-        className="flex items-center justify-between gap-4 mt-4 pt-4 border-t-2"
-        style={{ borderColor: "var(--border)" }}
+        className="flex items-center justify-between gap-4 mt-4 pt-4"
+        style={{ borderTop: "1px solid var(--border)" }}
       >
         {/* Source + date */}
-        <div className="flex items-center gap-2 text-xs font-mono" style={{ color: "var(--muted)" }}>
-          <span className="uppercase tracking-widest">{source}</span>
+        <div className="flex items-center gap-2" style={{ fontSize: 11.5, color: "var(--muted)" }}>
+          <span style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 500 }}>{source}</span>
           {postedAt && (
             <>
               <span>·</span>
-              <span>{new Date(postedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
+              <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                <Clock size={10} />
+                {new Date(postedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+              </span>
             </>
           )}
         </div>
 
         {/* Status + Apply + Delete */}
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span
-            className="text-xs font-mono px-2 py-1 border"
-            style={{ color: statusColor, borderColor: statusColor }}
-          >
+          <span style={{
+            fontSize: 11.5, fontWeight: 600, padding: "3px 8px",
+            borderRadius: 5, background: statusBg, color: statusColor,
+          }}>
             {statusLabel}
           </span>
           <a
@@ -211,16 +240,15 @@ export function JobCard({
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="flex items-center gap-1 text-xs font-mono px-3 py-1 border-2 transition-colors"
-            style={{ borderColor: "var(--border-strong)", color: "var(--fg)", background: "var(--surface)" }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = "var(--accent)";
-              e.currentTarget.style.color = "var(--accent)";
+            className="flex items-center gap-1"
+            style={{
+              fontSize: 12, fontWeight: 500, padding: "4px 10px",
+              borderRadius: 6, border: "1px solid var(--border)",
+              color: "var(--muted)", background: "transparent",
+              textDecoration: "none", transition: "all 0.15s",
             }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = "var(--border-strong)";
-              e.currentTarget.style.color = "var(--fg)";
-            }}
+            onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(27,74,92,0.3)"; e.currentTarget.style.color = "var(--accent)"; }}
+            onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--muted)"; }}
           >
             Apply <ExternalLink size={11} />
           </a>

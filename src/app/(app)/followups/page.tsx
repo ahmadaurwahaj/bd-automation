@@ -30,7 +30,6 @@ export default async function FollowUpsPage({ searchParams }: Props) {
     include: { job: { select: { id: true, title: true, company: true } } },
   });
 
-  // Count badges for both tabs
   const [currentCount, pendingCount] = await Promise.all([
     prisma.followUp.count({ where: { userId: session.user.id, status: "PENDING", dueDate: { lt: tomorrowStart } } }),
     prisma.followUp.count({ where: { userId: session.user.id, status: "PENDING", dueDate: { gte: tomorrowStart } } }),
@@ -39,42 +38,56 @@ export default async function FollowUpsPage({ searchParams }: Props) {
   return (
     <div className="p-4 lg:p-8 max-w-4xl">
       {/* Header */}
-      <div className="mb-8 pb-6 border-b-2" style={{ borderColor: "var(--border)" }}>
-        <p className="text-xs font-mono uppercase tracking-widest mb-1" style={{ color: "var(--muted)" }}>Dossier</p>
+      <div className="mb-8 pb-6" style={{ borderBottom: "1px solid var(--border)" }}>
+        <p style={{ fontSize: 12, fontWeight: 500, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>
+          Dossier
+        </p>
         <div className="flex items-end justify-between gap-4">
-          <h1 className="text-3xl font-semibold tracking-tight">Follow-ups</h1>
-          <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>
+          <h1
+            style={{
+              fontFamily: "var(--font-cormorant), Georgia, serif",
+              fontSize: "clamp(26px, 4vw, 34px)",
+              fontWeight: 600,
+              color: "var(--fg)",
+              letterSpacing: "-0.3px",
+            }}
+          >
+            Follow-ups
+          </h1>
+          <span style={{ fontSize: 11.5, color: "var(--muted)" }}>
             {currentCount + pendingCount} pending
           </span>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b-2 mb-6" style={{ borderColor: "var(--border)" }}>
+      <div className="flex mb-6" style={{ borderBottom: "1px solid var(--border)" }}>
         {[
-          { key: "current", label: "Current", count: currentCount, desc: "Due today or overdue" },
-          { key: "pending", label: "Pending", count: pendingCount, desc: "Scheduled upcoming" },
+          { key: "current", label: "Current", count: currentCount },
+          { key: "pending", label: "Pending", count: pendingCount },
         ].map((t) => {
           const active = tab === t.key;
           return (
             <a
               key={t.key}
               href={`/followups?tab=${t.key}`}
-              className="flex items-center gap-2 px-5 py-3 text-sm font-mono border-b-2 -mb-[2px] transition-colors"
+              className="flex items-center gap-2 px-5 py-3 text-sm transition-colors"
               style={{
-                borderColor: active ? "var(--accent)" : "transparent",
+                borderBottom: `2px solid ${active ? "var(--accent)" : "transparent"}`,
+                marginBottom: -1,
                 color: active ? "var(--accent)" : "var(--muted)",
+                fontWeight: active ? 600 : 400,
+                textDecoration: "none",
               }}
             >
               {t.label}
               {t.count > 0 && (
-                <span
-                  className="text-xs px-1.5 py-0.5 font-mono"
-                  style={{
-                    background: active ? "var(--accent)" : "var(--border)",
-                    color: active ? "var(--accent-fg)" : "var(--fg)",
-                  }}
-                >
+                <span style={{
+                  fontSize: 11, fontWeight: 700, padding: "2px 7px",
+                  borderRadius: 10,
+                  background: active ? "var(--accent)" : "rgba(24,20,14,0.08)",
+                  color: active ? "white" : "var(--muted)",
+                }}>
                   {t.count}
                 </span>
               )}
@@ -86,21 +99,36 @@ export default async function FollowUpsPage({ searchParams }: Props) {
       {/* List */}
       {followUps.length === 0 ? (
         <div
-          className="border-2 p-12 flex flex-col items-center text-center"
-          style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+          className="flex flex-col items-center text-center"
+          style={{
+            background: "var(--surface)", border: "1px solid var(--border)",
+            borderRadius: 12, padding: "60px 40px", boxShadow: "var(--shadow-sm)",
+          }}
         >
           {tab === "current" ? (
             <>
-              <Bell size={28} style={{ color: "var(--positive)", marginBottom: 12 }} />
-              <p className="text-xs font-mono uppercase tracking-widest mb-1" style={{ color: "var(--muted)" }}>All clear</p>
-              <p className="text-sm" style={{ color: "var(--muted)" }}>No follow-ups due today or overdue.</p>
+              <div style={{
+                width: 52, height: 52, borderRadius: 12,
+                background: "var(--positive-bg)", display: "flex", alignItems: "center",
+                justifyContent: "center", marginBottom: 16,
+              }}>
+                <Bell size={24} style={{ color: "var(--positive)" }} />
+              </div>
+              <p style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>All clear</p>
+              <p style={{ fontSize: 13.5, color: "var(--muted)" }}>No follow-ups due today or overdue.</p>
             </>
           ) : (
             <>
-              <Inbox size={28} style={{ color: "var(--muted)", marginBottom: 12 }} />
-              <p className="text-xs font-mono uppercase tracking-widest mb-1" style={{ color: "var(--muted)" }}>Nothing scheduled</p>
-              <p className="text-sm" style={{ color: "var(--muted)" }}>
-                Schedule follow-ups from a job's detail page.
+              <div style={{
+                width: 52, height: 52, borderRadius: 12,
+                background: "rgba(24,20,14,0.05)", display: "flex", alignItems: "center",
+                justifyContent: "center", marginBottom: 16,
+              }}>
+                <Inbox size={24} style={{ color: "var(--muted)" }} />
+              </div>
+              <p style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>Nothing scheduled</p>
+              <p style={{ fontSize: 13.5, color: "var(--muted)" }}>
+                Schedule follow-ups from a job&apos;s detail page.
               </p>
             </>
           )}

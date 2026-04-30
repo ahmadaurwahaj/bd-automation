@@ -7,14 +7,26 @@ export default async function SettingsPage() {
   return (
     <div className="p-4 lg:p-8 max-w-5xl">
       {/* Page header */}
-      <div className="mb-6 lg:mb-8 pb-5 lg:pb-6 border-b-2" style={{ borderColor: "var(--border)" }}>
-        <p className="text-xs font-mono uppercase tracking-widest mb-1" style={{ color: "var(--muted)" }}>
+      <div className="mb-8 pb-6" style={{ borderBottom: "1px solid var(--border)" }}>
+        <p style={{ fontSize: 12, fontWeight: 500, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>
           Account
         </p>
-        <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight">Settings</h1>
-        <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>
-          {session?.user?.email}
-        </p>
+        <h1
+          style={{
+            fontFamily: "var(--font-cormorant), Georgia, serif",
+            fontSize: "clamp(26px, 4vw, 34px)",
+            fontWeight: 600,
+            color: "var(--fg)",
+            letterSpacing: "-0.3px",
+          }}
+        >
+          Settings
+        </h1>
+        {session?.user?.email && (
+          <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
+            {session.user.email}
+          </p>
+        )}
       </div>
 
       <SettingsClient />

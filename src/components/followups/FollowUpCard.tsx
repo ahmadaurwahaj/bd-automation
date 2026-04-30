@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Calendar, Mail, User, Briefcase, ChevronDown, ChevronUp, Loader2, Trash2, ExternalLink } from "lucide-react";
+import { Calendar, Mail, User, ChevronDown, ChevronUp, Loader2, Trash2, ExternalLink } from "lucide-react";
 
 interface FollowUpCardProps {
   id: string;
@@ -13,7 +13,7 @@ interface FollowUpCardProps {
   contactName: string | null;
   contactEmail: string | null;
   contactRole: string | null;
-  dueDate: string;          // ISO string
+  dueDate: string;
   notes: string | null;
   attempt: number;
   isOverdue: boolean;
@@ -67,9 +67,20 @@ export function FollowUpCard({
   }
 
   return (
-    <div className="border-2" style={{ background: "var(--surface)", borderColor: isOverdue ? "var(--negative)" : "var(--border)" }}>
+    <div style={{
+      background: "var(--surface)",
+      border: `1px solid ${isOverdue ? "var(--negative)" : "var(--border)"}`,
+      borderRadius: 12,
+      boxShadow: "var(--shadow-sm)",
+      overflow: "hidden",
+    }}>
+      {/* Overdue left accent */}
+      {isOverdue && (
+        <div style={{ height: 3, background: "var(--negative)" }} />
+      )}
+
       {/* Main row */}
-      <div className="p-5">
+      <div style={{ padding: "20px 22px" }}>
         <div className="flex items-start gap-4">
           <div className="flex-1 min-w-0">
             {/* Job */}
@@ -77,50 +88,53 @@ export function FollowUpCard({
               <Link
                 href={`/jobs/${jobId}`}
                 onClick={(e) => e.stopPropagation()}
-                className="text-base font-semibold tracking-tight transition-colors"
-                style={{ color: "var(--fg)" }}
-                onMouseEnter={(e) => { e.currentTarget.style.color = "var(--accent)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.color = "var(--fg)"; }}
+                style={{ fontSize: 15, fontWeight: 600, color: "var(--fg)", textDecoration: "none", transition: "color 0.15s" }}
+                onMouseEnter={(e) => (e.currentTarget.style.color = "var(--accent)")}
+                onMouseLeave={(e) => (e.currentTarget.style.color = "var(--fg)")}
               >
                 {jobTitle}
               </Link>
               {isOverdue && (
-                <span className="text-xs font-mono px-1.5 py-0.5 border"
-                  style={{ color: "var(--negative)", borderColor: "var(--negative)" }}>
+                <span style={{
+                  fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 5,
+                  background: "var(--negative-bg)", color: "var(--negative)",
+                }}>
                   Overdue
                 </span>
               )}
               {attempt > 1 && (
-                <span className="text-xs font-mono px-1.5 py-0.5 border"
-                  style={{ color: "var(--muted)", borderColor: "var(--border)" }}>
+                <span style={{
+                  fontSize: 11, fontWeight: 500, padding: "2px 7px", borderRadius: 5,
+                  background: "rgba(24,20,14,0.05)", color: "var(--muted)",
+                }}>
                   Attempt {attempt}
                 </span>
               )}
             </div>
-            <p className="text-sm font-semibold mb-2" style={{ color: "var(--accent)" }}>{jobCompany}</p>
+            <p style={{ fontSize: 13, fontWeight: 600, color: "var(--accent)", marginBottom: 10 }}>{jobCompany}</p>
 
             {/* Meta */}
             <div className="flex flex-wrap gap-4">
-              <span className="flex items-center gap-1.5 text-xs font-mono" style={{ color: "var(--muted)" }}>
-                <Calendar size={11} />
-                {dueFmt}
+              <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--muted)" }}>
+                <Calendar size={11} />{dueFmt}
               </span>
               {contactName && (
-                <span className="flex items-center gap-1.5 text-xs font-mono" style={{ color: "var(--muted)" }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--muted)" }}>
                   <User size={11} /> {contactName}
-                  {contactRole && <span style={{ color: "var(--border-strong)" }}>·</span>}
-                  {contactRole && <span>{contactRole}</span>}
+                  {contactRole && <span style={{ color: "var(--muted)" }}>· {contactRole}</span>}
                 </span>
               )}
               {contactEmail && (
-                <span className="flex items-center gap-1.5 text-xs font-mono" style={{ color: "var(--muted)" }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--muted)" }}>
                   <Mail size={11} /> {contactEmail}
                 </span>
               )}
             </div>
 
             {notes && !expanded && (
-              <p className="text-xs font-mono mt-2 line-clamp-1" style={{ color: "var(--muted)" }}>{notes}</p>
+              <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "80%" }}>
+                {notes}
+              </p>
             )}
           </div>
 
@@ -129,19 +143,27 @@ export function FollowUpCard({
             <Link
               href={`/followups/${id}`}
               onClick={(e) => e.stopPropagation()}
-              className="text-xs font-mono px-2 py-1 border-2 transition-colors"
-              style={{ borderColor: "var(--border)", color: "var(--muted)" }}
-              onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--accent)"; e.currentTarget.style.color = "var(--accent)"; }}
+              style={{
+                fontSize: 12, fontWeight: 500, padding: "5px 10px",
+                borderRadius: 6, border: "1px solid var(--border)",
+                color: "var(--muted)", textDecoration: "none", transition: "all 0.15s",
+                display: "flex", alignItems: "center", gap: 4,
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(27,74,92,0.3)"; e.currentTarget.style.color = "var(--accent)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--muted)"; }}
             >
-              History <ExternalLink size={10} className="inline ml-0.5" />
+              History <ExternalLink size={10} />
             </Link>
             <button
               onClick={() => setExpanded((v) => !v)}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold border-2 transition-colors"
-              style={{ borderColor: "var(--accent)", color: "var(--accent)", background: "transparent" }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--surface-2)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+              style={{
+                display: "flex", alignItems: "center", gap: 5,
+                padding: "5px 12px", borderRadius: 6, border: "1px solid var(--accent)",
+                color: "var(--accent)", background: "var(--accent-light)",
+                fontSize: 12, fontWeight: 600, cursor: "pointer", transition: "all 0.15s",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-2)")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "var(--accent-light)")}
             >
               Mark Sent {expanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
             </button>
@@ -151,83 +173,122 @@ export function FollowUpCard({
 
       {/* Mark-sent expand */}
       {expanded && (
-        <div className="border-t-2 px-5 py-4 space-y-3" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
-          <p className="text-xs font-mono uppercase tracking-widest" style={{ color: "var(--muted)" }}>Mark as sent</p>
+        <div style={{
+          borderTop: "1px solid var(--border)",
+          padding: "20px 22px",
+          background: "var(--bg)",
+          display: "flex", flexDirection: "column", gap: 14,
+        }}>
+          <p style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+            Mark as sent
+          </p>
 
           <div>
-            <label className="block text-xs font-mono uppercase tracking-wider mb-1.5" style={{ color: "var(--muted)" }}>
+            <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
               Schedule next follow-up (optional)
             </label>
             <input
               type="date"
               value={markForm.nextDueDate}
               onChange={(e) => setMarkForm((f) => ({ ...f, nextDueDate: e.target.value }))}
-              className="w-full border-2 px-3 py-2 text-sm outline-none font-mono transition-colors"
-              style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--fg)" }}
-              onFocus={(e) => { e.target.style.borderColor = "var(--accent)"; }}
-              onBlur={(e) => { e.target.style.borderColor = "var(--border)"; }}
+              style={{
+                width: "100%", border: "1px solid var(--border)", borderRadius: 8,
+                padding: "8px 12px", fontSize: 13, outline: "none",
+                background: "var(--surface)", color: "var(--fg)", transition: "border-color 0.15s",
+              }}
+              onFocus={(e) => (e.target.style.borderColor = "var(--accent)")}
+              onBlur={(e) => (e.target.style.borderColor = "var(--border)")}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-mono uppercase tracking-wider mb-1.5" style={{ color: "var(--muted)" }}>Notes</label>
+            <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
+              Notes
+            </label>
             <textarea
               rows={2}
               value={markForm.notes}
               onChange={(e) => setMarkForm((f) => ({ ...f, notes: e.target.value }))}
               placeholder="What was discussed, outcome..."
-              className="w-full border-2 px-3 py-2 text-sm outline-none font-mono transition-colors resize-none"
-              style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--fg)" }}
-              onFocus={(e) => { e.target.style.borderColor = "var(--accent)"; }}
-              onBlur={(e) => { e.target.style.borderColor = "var(--border)"; }}
+              style={{
+                width: "100%", border: "1px solid var(--border)", borderRadius: 8,
+                padding: "8px 12px", fontSize: 13, outline: "none",
+                background: "var(--surface)", color: "var(--fg)", transition: "border-color 0.15s",
+                resize: "none",
+              }}
+              onFocus={(e) => (e.target.style.borderColor = "var(--accent)")}
+              onBlur={(e) => (e.target.style.borderColor = "var(--border)")}
             />
           </div>
 
           {error && (
-            <p className="text-xs font-mono border-l-2 pl-2 py-0.5"
-              style={{ color: "var(--negative)", borderColor: "var(--negative)" }}>{error}</p>
+            <div style={{
+              fontSize: 12, padding: "8px 12px", borderRadius: 6,
+              background: "var(--negative-bg)", color: "var(--negative)",
+              borderLeft: "3px solid var(--negative)",
+            }}>
+              {error}
+            </div>
           )}
 
           <div className="flex items-center gap-3">
             <button
               onClick={handleMarkSent}
               disabled={saving}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
-              style={{ background: "var(--positive)", color: "var(--accent-fg)" }}
-              onMouseEnter={(e) => { if (!saving) e.currentTarget.style.opacity = "0.85"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.opacity = "1"; }}
+              style={{
+                display: "flex", alignItems: "center", gap: 6,
+                padding: "8px 16px", borderRadius: 8, border: "none",
+                background: "var(--positive)", color: "white",
+                fontSize: 13, fontWeight: 600, cursor: saving ? "not-allowed" : "pointer",
+                opacity: saving ? 0.6 : 1, transition: "opacity 0.15s",
+              }}
             >
               {saving && <Loader2 size={12} className="animate-spin" />}
               {markForm.nextDueDate ? "Mark Sent + Schedule Next →" : "Mark Sent →"}
             </button>
-            <button onClick={() => setExpanded(false)}
-              className="px-4 py-2 text-sm font-mono border-2 transition-colors"
-              style={{ borderColor: "var(--border)", color: "var(--muted)", background: "transparent" }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--surface-2)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}>
+            <button
+              onClick={() => setExpanded(false)}
+              style={{
+                padding: "8px 14px", borderRadius: 8,
+                border: "1px solid var(--border)", color: "var(--muted)",
+                background: "transparent", fontSize: 13, cursor: "pointer",
+              }}
+            >
               Cancel
             </button>
             {/* Delete */}
-            <div className="ml-auto">
+            <div style={{ marginLeft: "auto" }}>
               {confirmDelete ? (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>Delete?</span>
-                  <button onClick={handleDelete} disabled={deleting}
-                    className="text-xs font-mono px-2 py-1 border transition-colors"
-                    style={{ borderColor: "var(--negative)", color: "var(--negative)" }}>
+                  <span style={{ fontSize: 12, color: "var(--muted)" }}>Delete?</span>
+                  <button
+                    onClick={handleDelete}
+                    disabled={deleting}
+                    style={{
+                      fontSize: 12, padding: "4px 10px", borderRadius: 5,
+                      border: "1px solid var(--negative)", color: "var(--negative)",
+                      background: "transparent", cursor: "pointer",
+                    }}
+                  >
                     {deleting ? <Loader2 size={10} className="animate-spin inline" /> : "Yes"}
                   </button>
-                  <button onClick={() => setConfirmDelete(false)}
-                    className="text-xs font-mono px-2 py-1 border transition-colors"
-                    style={{ borderColor: "var(--border)", color: "var(--muted)" }}>✕</button>
+                  <button
+                    onClick={() => setConfirmDelete(false)}
+                    style={{
+                      fontSize: 12, padding: "4px 8px", borderRadius: 5,
+                      border: "1px solid var(--border)", color: "var(--muted)",
+                      background: "transparent", cursor: "pointer",
+                    }}
+                  >✕</button>
                 </div>
               ) : (
-                <button onClick={() => setConfirmDelete(true)}
-                  className="flex items-center gap-1 text-xs font-mono transition-colors p-1"
-                  style={{ color: "var(--muted)" }}
-                  onMouseEnter={(e) => { e.currentTarget.style.color = "var(--negative)"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.color = "var(--muted)"; }}>
-                  <Trash2 size={13} />
+                <button
+                  onClick={() => setConfirmDelete(true)}
+                  style={{ color: "var(--muted)", background: "none", border: "none", cursor: "pointer", padding: 4, transition: "color 0.15s" }}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = "var(--negative)")}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = "var(--muted)")}
+                >
+                  <Trash2 size={14} />
                 </button>
               )}
             </div>

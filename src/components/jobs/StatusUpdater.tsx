@@ -68,24 +68,31 @@ export function StatusUpdater({ jobId, currentStatus }: StatusUpdaterProps) {
 
   return (
     <div className="space-y-1">
-      <p className="text-xs font-mono uppercase tracking-widest mb-2" style={{ color: "var(--muted)" }}>
+      <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>
         Status
-      </p>
+      </label>
 
       <div className="relative">
         <button
           onClick={() => setOpen((v) => !v)}
           disabled={saving}
-          className="w-full flex items-center justify-between gap-2 px-3 py-2 border-2 text-sm font-mono transition-colors disabled:opacity-50"
-          style={{ borderColor: color, color, background: "var(--surface)" }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = "var(--surface-2)"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = "var(--surface)"; }}
+          style={{
+            width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
+            border: "1px solid var(--border)", borderRadius: 8,
+            padding: "9px 14px", fontSize: 13.5, outline: "none",
+            background: "var(--surface)", color: color,
+            transition: "all 0.15s", boxShadow: "var(--shadow-sm)",
+            fontFamily: "Plus Jakarta Sans, sans-serif", fontWeight: 600, cursor: "pointer",
+            opacity: saving ? 0.5 : 1
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.borderColor = color; }}
+          onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; }}
         >
-          <span className="flex items-center gap-2">
-            {saving && <Loader2 size={12} className="animate-spin" />}
+          <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {saving && <Loader2 size={13} className="animate-spin" />}
             {currentEntry?.label ?? status}
           </span>
-          <ChevronDown size={13} style={{ flexShrink: 0 }} />
+          <ChevronDown size={14} style={{ flexShrink: 0, color: "var(--muted)" }} />
         </button>
 
         {open && (
@@ -96,23 +103,32 @@ export function StatusUpdater({ jobId, currentStatus }: StatusUpdaterProps) {
               onClick={() => setOpen(false)}
             />
             <div
-              className="absolute top-full left-0 right-0 mt-0.5 border-2 z-20"
-              style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+              className="absolute top-full left-0 right-0 z-20"
+              style={{
+                marginTop: 6, background: "var(--surface)",
+                border: "1px solid var(--border)", borderRadius: 8,
+                boxShadow: "var(--shadow)", overflow: "hidden"
+              }}
             >
               {ALL_STATUSES.map((s) => (
                 <button
                   key={s.value}
                   onClick={() => changeStatus(s.value)}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm font-mono text-left transition-colors"
                   style={{
-                    color: statusColor[s.value],
+                    width: "100%", display: "flex", alignItems: "center", gap: 8,
+                    padding: "10px 14px", fontSize: 13, textAlign: "left",
+                    color: statusColor[s.value], border: "none", cursor: "pointer",
                     background: s.value === status ? "var(--surface-2)" : "transparent",
+                    fontFamily: "Plus Jakarta Sans, sans-serif", fontWeight: 500,
+                    transition: "all 0.15s"
                   }}
                   onMouseEnter={(e) => { e.currentTarget.style.background = "var(--surface-2)"; }}
                   onMouseLeave={(e) => { e.currentTarget.style.background = s.value === status ? "var(--surface-2)" : "transparent"; }}
                 >
-                  {s.value === status && <span className="text-xs">✓</span>}
-                  <span className={s.value !== status ? "ml-4" : ""}>{s.label}</span>
+                  <span style={{ width: 14, display: "flex", justifyContent: "center" }}>
+                    {s.value === status && "✓"}
+                  </span>
+                  <span>{s.label}</span>
                 </button>
               ))}
             </div>

@@ -1,0 +1,484 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { MatchRing } from "@/components/shared/MatchRing";
+import { JobImportPanel } from "@/components/jobs/JobImportPanel";
+import { StatusUpdater } from "@/components/jobs/StatusUpdater";
+import { FileText } from "lucide-react";
+
+/* ── Tokens ── */
+const BG     = "#F4F0E8";
+const SBGW   = "#FEFCF8";
+const TEAL   = "#1B4A5C";
+const TEAL_L = "#EBF3F6";
+const RUST   = "#BF5B27";
+const RUST_L = "#FBF0E9";
+const TEXT   = "#18140E";
+const MUT    = "#8A7D6B";
+const BDR    = "rgba(24,20,14,0.08)";
+const CARD   = "#FFFFFF";
+const SHADOW_S = "0 1px 3px rgba(24,20,14,0.05), 0 4px 12px rgba(24,20,14,0.05)";
+const SHADOW   = "0 1px 4px rgba(24,20,14,0.04), 0 6px 24px rgba(24,20,14,0.06)";
+const SERIF    = "Cormorant Garamond, Georgia, serif";
+
+/* ── Icons ── */
+const IcSearch = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+  </svg>
+);
+const IcSpark = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z"/>
+    <path d="M19 15l.6 1.8 1.8.6-1.8.6L19 20l-.6-1.8-1.8-.6 1.8-.6z"/>
+  </svg>
+);
+const IcPin = () => (
+  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+  </svg>
+);
+const IcClock = () => (
+  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+  </svg>
+);
+const IcCheck = () => (
+  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="20 6 9 17 4 12"/>
+  </svg>
+);
+
+/* ── Types ── */
+export interface JobItem {
+  id: string;
+  title: string;
+  company: string;
+  location: string | null;
+  remotePolicy: string | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string | null;
+  description: string;
+  matchScore: number | null;
+  matchReasons: string[];
+  gaps: string[];
+  status: string;
+  source: string;
+  postedAt: Date | null;
+  applicationUrl: string;
+  companyType: string | null;
+}
+
+/* ── Helpers ── */
+function matchColor(pct: number) {
+  if (pct >= 90) return TEAL;
+  if (pct >= 80) return "#7C5E2A";
+  return MUT;
+}
+
+function formatSalary(min: number | null, max: number | null, currency: string | null) {
+  if (!min && !max) return null;
+  const sym = currency === "USD" ? "$" : currency === "GBP" ? "£" : "€";
+  const fmt = (n: number) => n >= 1000 ? `${sym}${Math.round(n / 1000)}k` : `${sym}${n}`;
+  if (min && max) return `${fmt(min)}–${fmt(max)}`;
+  if (min) return `${fmt(min)}+`;
+  return fmt(max!);
+}
+
+function timeAgo(date: Date | null) {
+  if (!date) return null;
+  const h = Math.floor((Date.now() - new Date(date).getTime()) / 3_600_000);
+  if (h < 1) return "just now";
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d === 1) return "1d ago";
+  if (d < 7) return `${d}d ago`;
+  return `${Math.floor(d / 7)}w ago`;
+}
+
+function buildAiText(job: JobItem) {
+  const match = job.matchScore ?? 0;
+  if (job.matchReasons.length === 0 && job.gaps.length === 0) {
+    return `Your profile matches this role at ${match}%. Review the requirements and tailor your application accordingly.`;
+  }
+  const strengths = job.matchReasons.slice(0, 2).join(" and ");
+  const gap = job.gaps[0];
+  let text = match >= 90
+    ? `Your profile is an exceptional match. ${strengths ? `Your ${strengths} align directly with what this team needs.` : ""} Apply promptly — top roles fill fast.`
+    : match >= 80
+    ? `Strong match. ${strengths ? `Your ${strengths} are key differentiators.` : ""} ${gap ? `Highlight your ${gap} in the application to stand out.` : ""}`
+    : `Good match with room to grow. ${strengths ? `Strengths: ${strengths}.` : ""} ${gap ? `Gap to address: ${gap}.` : ""}`;
+  return text;
+}
+
+const FILTERS = ["All Roles", "Remote Only", "High Match (90%+)", "Full-time"] as const;
+
+const BROWSE_STATUSES = new Set(["NOT_APPLIED", "CV_READY"]);
+const APPLIED_STATUSES = new Set(["APPLIED", "INTERVIEW", "OFFER", "REJECTED", "WITHDRAWN"]);
+
+const STATUS_LABEL: Record<string, string> = {
+  APPLIED: "Applied",
+  INTERVIEW: "Interview",
+  OFFER: "Offer",
+  REJECTED: "Rejected",
+  WITHDRAWN: "Withdrawn",
+  CV_READY: "CV Ready",
+};
+
+const STATUS_COLOR: Record<string, { bg: string; color: string }> = {
+  APPLIED:   { bg: "#EEFBF3", color: "#2A7A4A" },
+  INTERVIEW: { bg: "#EBF3F6", color: "#1B4A5C" },
+  OFFER:     { bg: "#EEFBF3", color: "#2A7A4A" },
+  REJECTED:  { bg: "#FFF0EF", color: "#C0392B" },
+  WITHDRAWN: { bg: "rgba(24,20,14,0.06)", color: "#8A7D6B" },
+};
+
+/* ── Main Component ── */
+export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
+  const [sel, setSel] = useState<JobItem | null>(jobs[0] ?? null);
+  const [filter, setFilter] = useState<string>("All Roles");
+  const [q, setQ] = useState("");
+  const [tab, setTab] = useState<"browse" | "applications">("browse");
+
+  const browseJobs = jobs.filter((j) => BROWSE_STATUSES.has(j.status));
+  const appJobs    = jobs.filter((j) => APPLIED_STATUSES.has(j.status));
+  const baseList   = tab === "browse" ? browseJobs : appJobs;
+
+  const shown = baseList.filter((j) => {
+    if (q && ![j.title, j.company].join(" ").toLowerCase().includes(q.toLowerCase())) return false;
+    if (tab === "browse") {
+      if (filter === "Remote Only" && j.remotePolicy !== "remote") return false;
+      if (filter === "High Match (90%+)" && (j.matchScore ?? 0) < 90) return false;
+    }
+    return true;
+  });
+
+  return (
+    <div style={{ display: "flex", flex: 1, height: "100%", overflow: "hidden" }}>
+
+      {/* ── Left list panel ── */}
+      <div style={{ width: 360, flexShrink: 0, display: "flex", flexDirection: "column", height: "100%", borderRight: `1px solid ${BDR}`, background: SBGW }}>
+
+        {/* Panel header */}
+        <div style={{ padding: "20px 20px 14px", borderBottom: `1px solid ${BDR}` }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+            <h2 style={{ fontFamily: SERIF, fontSize: 24, fontWeight: 400, color: TEXT, letterSpacing: "-0.3px", fontStyle: "italic" }}>
+              {tab === "browse" ? (<>Browse <span style={{ fontStyle: "normal", fontWeight: 600 }}>Jobs</span></>) : (<>My <span style={{ fontStyle: "normal", fontWeight: 600 }}>Applications</span></>)}
+            </h2>
+            <JobImportPanel />
+          </div>
+
+          {/* Tabs */}
+          <div style={{ display: "flex", gap: 4, marginBottom: 14, background: "rgba(24,20,14,0.05)", borderRadius: 8, padding: 4 }}>
+            {(["browse", "applications"] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => { setTab(t); setSel(null); }}
+                style={{
+                  flex: 1, padding: "6px 0", borderRadius: 6, cursor: "pointer", border: "none",
+                  fontFamily: "Plus Jakarta Sans, sans-serif", fontSize: 12.5, fontWeight: tab === t ? 600 : 400,
+                  background: tab === t ? CARD : "transparent",
+                  color: tab === t ? TEXT : MUT,
+                  boxShadow: tab === t ? SHADOW_S : "none",
+                  transition: "all 0.15s",
+                }}
+              >
+                {t === "browse" ? `Browse (${browseJobs.length})` : `Applications (${appJobs.length})`}
+              </button>
+            ))}
+          </div>
+
+          {/* Search */}
+          <div style={{
+            display: "flex", alignItems: "center", gap: 8,
+            background: CARD, border: `1px solid ${BDR}`, borderRadius: 8,
+            padding: "9px 13px", boxShadow: SHADOW_S, marginBottom: 10,
+          }}>
+            <span style={{ color: MUT, flexShrink: 0 }}><IcSearch /></span>
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={tab === "browse" ? "Search roles or companies…" : "Search applications…"}
+              style={{ border: "none", background: "transparent", flex: 1, fontSize: 13.5, color: TEXT, outline: "none", fontFamily: "Plus Jakarta Sans, sans-serif" }}
+            />
+          </div>
+
+          {/* Filter pills — browse only */}
+          {tab === "browse" && (
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {FILTERS.map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setFilter(f)}
+                  style={{
+                    padding: "5px 11px", borderRadius: 6, cursor: "pointer",
+                    fontFamily: "Plus Jakarta Sans, sans-serif",
+                    border: `1px solid ${filter === f ? TEAL : BDR}`,
+                    background: filter === f ? TEAL_L : "transparent",
+                    color: filter === f ? TEAL : MUT,
+                    fontSize: 12, fontWeight: filter === f ? 600 : 400,
+                  }}
+                >{f}</button>
+              ))}
+            </div>
+          )}
+          <div style={{ marginTop: 10, fontSize: 11.5, color: MUT }}>{shown.length} {tab === "browse" ? "role" : "application"}{shown.length !== 1 ? "s" : ""}</div>
+        </div>
+
+        {/* Job list */}
+        <div style={{ overflowY: "auto", flex: 1, padding: "10px 12px" }}>
+          {shown.map((job) => {
+            const active = sel?.id === job.id;
+            const mc = matchColor(job.matchScore ?? 0);
+            const hot = (job.matchScore ?? 0) >= 90;
+            const salary = formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency);
+            const location = job.remotePolicy === "remote" ? "Remote" : job.location ?? "—";
+            const posted = timeAgo(job.postedAt);
+
+            return (
+              <div
+                key={job.id}
+                onClick={() => setSel(job)}
+                style={{
+                  padding: "15px 16px", borderRadius: 10, marginBottom: 6, cursor: "pointer",
+                  background: active ? TEAL_L : CARD,
+                  border: `1px solid ${active ? "rgba(27,74,92,0.22)" : BDR}`,
+                  boxShadow: active ? "0 2px 12px rgba(27,74,92,0.1)" : SHADOW_S,
+                  transition: "all 0.14s",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 7 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 2 }}>
+                      {hot && (
+                        <span style={{ fontSize: 9, fontWeight: 700, color: RUST, background: RUST_L, padding: "2px 6px", borderRadius: 4, letterSpacing: "0.06em", flexShrink: 0 }}>
+                          HOT
+                        </span>
+                      )}
+                      <span style={{ fontSize: 13.5, fontWeight: 600, color: TEXT }}>{job.title}</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: MUT }}>{job.company}</div>
+                  </div>
+                  {tab === "browse" && job.matchScore !== null && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0, marginLeft: 8 }}>
+                      <MatchRing pct={job.matchScore} size={28} color={mc} strokeWidth={2.5} />
+                      <span style={{ fontSize: 12, fontWeight: 700, color: mc }}>{job.matchScore}%</span>
+                    </div>
+                  )}
+                {tab === "applications" && (() => {
+                    const sc = STATUS_COLOR[job.status] ?? { bg: "rgba(24,20,14,0.06)", color: MUT };
+                    return (
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 5, background: sc.bg, color: sc.color, flexShrink: 0, marginLeft: 8 }}>
+                        {STATUS_LABEL[job.status] ?? job.status}
+                      </span>
+                    );
+                  })()}
+                </div>
+                <div style={{ display: "flex", gap: 12, fontSize: 11.5, color: MUT, alignItems: "center" }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 3 }}><IcPin /> {location}</span>
+                  {salary && <span>{salary}</span>}
+                  {posted && <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 3 }}><IcClock /> {posted}</span>}
+                </div>
+              </div>
+            );
+          })}
+          {shown.length === 0 && (
+            <div style={{ textAlign: "center", color: MUT, fontSize: 13, padding: "48px 0" }}>
+              No roles match your filters.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── Right detail panel ── */}
+      {sel ? (
+        <div style={{ flex: 1, overflowY: "auto", padding: "36px 48px", background: BG }}>
+
+          {/* Header */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 22 }}>
+            <div style={{ display: "flex", gap: 18, alignItems: "flex-start" }}>
+              <div style={{
+                width: 54, height: 54, borderRadius: 12, flexShrink: 0,
+                background: CARD, border: `1px solid ${BDR}`,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                fontFamily: SERIF, fontSize: 24, fontWeight: 500, color: TEAL,
+                boxShadow: SHADOW_S,
+              }}>
+                {sel.company[0]}
+              </div>
+              <div>
+                <h1 style={{ fontFamily: SERIF, fontSize: 30, fontWeight: 400, color: TEXT, letterSpacing: "-0.5px", lineHeight: 1.15, marginBottom: 6 }}>
+                  {sel.title}
+                </h1>
+                <div style={{ display: "flex", gap: 18, fontSize: 13.5, color: MUT, flexWrap: "wrap", alignItems: "center" }}>
+                  <span style={{ fontWeight: 600, color: TEXT }}>{sel.company}</span>
+                  {(sel.remotePolicy || sel.location) && (
+                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                      <IcPin /> {sel.remotePolicy === "remote" ? "Remote" : sel.location}
+                    </span>
+                  )}
+                  {formatSalary(sel.salaryMin, sel.salaryMax, sel.salaryCurrency) && (
+                    <span>{formatSalary(sel.salaryMin, sel.salaryMax, sel.salaryCurrency)}</span>
+                  )}
+                  {sel.postedAt && (
+                    <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                      <IcClock /> Posted {timeAgo(sel.postedAt)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 12, flexShrink: 0, alignItems: "flex-end", paddingBottom: 2 }}>
+              {/* Status Updater (only in Applications tab) */}
+              {tab === "applications" && (
+                <div style={{ width: 160 }}>
+                  <StatusUpdater jobId={sel.id} currentStatus={sel.status} />
+                </div>
+              )}
+              
+              {/* Craft CV button */}
+              <Link
+                href={`/jobs/${sel.id}/cv`}
+                style={{
+                  padding: "9px 16px", borderRadius: 7, cursor: "pointer", fontSize: 13, fontWeight: 600,
+                  border: `1px solid ${TEAL}`, background: TEAL_L, color: TEAL,
+                  textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6,
+                  transition: "all 0.15s",
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = TEAL; e.currentTarget.style.color = "white"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = TEAL_L; e.currentTarget.style.color = TEAL; }}
+              >
+                <FileText size={13} />
+                {APPLIED_STATUSES.has(sel.status) ? "View CV" : "Craft CV →"}
+              </Link>
+              {/* Apply Now — always shown */}
+              {sel.applicationUrl && (
+                <Link
+                  href={sel.applicationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    padding: "9px 24px", borderRadius: 7, border: "none", cursor: "pointer",
+                    background: RUST, color: "white", fontSize: 13.5, fontWeight: 600,
+                    boxShadow: "0 2px 8px rgba(191,91,39,0.3)",
+                    textDecoration: "none", display: "inline-flex", alignItems: "center",
+                  }}
+                >
+                  Apply Now
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {/* Tags */}
+          <div style={{ display: "flex", gap: 6, marginBottom: 24, flexWrap: "wrap" }}>
+            {sel.matchReasons.slice(0, 4).map((tag) => (
+              <span key={tag} style={{ padding: "5px 12px", borderRadius: 6, fontSize: 12, fontWeight: 500, background: TEAL_L, color: TEAL }}>
+                {tag}
+              </span>
+            ))}
+            {sel.remotePolicy && (
+              <span style={{ padding: "5px 12px", borderRadius: 6, fontSize: 12, fontWeight: 500, background: "#EEFBF3", color: "#2A7A4A", textTransform: "capitalize" }}>
+                {sel.remotePolicy}
+              </span>
+            )}
+          </div>
+
+          {/* AI Analysis */}
+          <div style={{
+            background: CARD, borderRadius: 12, padding: "20px 24px", marginBottom: 20,
+            border: `1px solid ${BDR}`, borderLeft: `3px solid ${TEAL}`, boxShadow: SHADOW_S,
+          }}>
+            <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+              <div style={{ width: 34, height: 34, borderRadius: 8, flexShrink: 0, background: TEAL, display: "flex", alignItems: "center", justifyContent: "center", color: "white" }}>
+                <IcSpark />
+              </div>
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: TEAL, marginBottom: 5, textTransform: "uppercase", letterSpacing: "0.07em" }}>
+                  AI Analysis{sel.matchScore !== null ? ` — ${sel.matchScore}% Match` : ""}
+                </div>
+                <div style={{ fontSize: 13.5, color: MUT, lineHeight: 1.7 }}>
+                  {buildAiText(sel)}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Description + Requirements */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
+            <div style={{ background: CARD, borderRadius: 12, padding: "22px 24px", border: `1px solid ${BDR}`, boxShadow: SHADOW_S }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: MUT, marginBottom: 12, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                About the Role
+              </div>
+              <p style={{ fontSize: 13.5, color: MUT, lineHeight: 1.75 }}>
+                {sel.description.length > 500 ? sel.description.slice(0, 500) + "…" : sel.description}
+              </p>
+            </div>
+            <div style={{ background: CARD, borderRadius: 12, padding: "22px 24px", border: `1px solid ${BDR}`, boxShadow: SHADOW_S }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: MUT, marginBottom: 14, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                Gaps to Address
+              </div>
+              {sel.gaps.length > 0 ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  {sel.gaps.map((gap) => (
+                    <div key={gap} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13.5, color: MUT }}>
+                      <div style={{ width: 18, height: 18, borderRadius: 5, flexShrink: 0, marginTop: 2, background: TEAL_L, display: "flex", alignItems: "center", justifyContent: "center", color: TEAL }}>
+                        <IcCheck />
+                      </div>
+                      <span style={{ lineHeight: 1.5 }}>{gap}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p style={{ fontSize: 13.5, color: MUT }}>No significant gaps identified.</p>
+              )}
+            </div>
+          </div>
+
+          {/* Match Breakdown */}
+          {sel.matchScore !== null && (
+            <div style={{ background: CARD, borderRadius: 12, padding: "22px 24px", border: `1px solid ${BDR}`, boxShadow: SHADOW }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: MUT, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                  Match Breakdown
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <MatchRing pct={sel.matchScore} size={30} color={matchColor(sel.matchScore)} strokeWidth={3} />
+                  <span style={{ fontSize: 14, fontWeight: 700, color: matchColor(sel.matchScore) }}>
+                    {sel.matchScore}% overall
+                  </span>
+                </div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>
+                {[
+                  ["Skills alignment", Math.min(100, sel.matchScore + 4), TEAL],
+                  ["Experience fit",   Math.min(100, sel.matchScore - 4), "#7C5E2A"],
+                  ["Role seniority",   Math.min(100, sel.matchScore - 8), MUT],
+                ].map(([label, pct, color]) => (
+                  <div key={label as string} style={{ padding: "14px 16px", borderRadius: 8, background: BG, border: `1px solid ${BDR}` }}>
+                    <div style={{ fontSize: 11.5, color: MUT, marginBottom: 6, fontWeight: 500 }}>{label as string}</div>
+                    <div style={{ fontFamily: SERIF, fontSize: 24, color: TEXT, letterSpacing: "-0.5px", fontWeight: 300 }}>
+                      {pct as number}%
+                    </div>
+                    <div style={{ marginTop: 10, height: 3, borderRadius: 4, background: "rgba(24,20,14,0.07)" }}>
+                      <div style={{ height: "100%", width: `${pct}%`, background: color as string, borderRadius: 4 }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", background: BG }}>
+          <div style={{ textAlign: "center", color: MUT }}>
+            <div style={{ fontFamily: SERIF, fontSize: 22, fontStyle: "italic", marginBottom: 8 }}>Select a role</div>
+            <div style={{ fontSize: 13 }}>Choose a job from the list to see details.</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

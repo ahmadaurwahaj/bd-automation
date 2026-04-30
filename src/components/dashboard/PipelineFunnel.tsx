@@ -12,8 +12,8 @@ interface PipelineFunnelProps {
 const STAGE_COLORS: Record<string, string> = {
   Tracked:   "var(--muted)",
   "CV Ready": "var(--accent)",
-  Applied:   "#00b890",
-  Interview: "#00a07a",
+  Applied:   "#3B7A8C",
+  Interview: "var(--cta)",
   Offer:     "var(--positive)",
 };
 
@@ -21,12 +21,20 @@ export function PipelineFunnel({ funnel }: PipelineFunnelProps) {
   const max = funnel[0]?.count || 1;
 
   return (
-    <div className="border-2 p-4 lg:p-5" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
-      <p className="text-xs font-mono uppercase tracking-widest mb-4" style={{ color: "var(--muted)" }}>
+    <div
+      style={{
+        background: "var(--surface)",
+        border: "1px solid var(--border)",
+        borderRadius: 12,
+        padding: "24px 26px",
+        boxShadow: "var(--shadow)",
+      }}
+    >
+      <p className="text-xs uppercase tracking-widest mb-6" style={{ color: "var(--muted)", fontWeight: 600 }}>
         Pipeline Funnel
       </p>
 
-      <div className="space-y-2">
+      <div className="space-y-4">
         {funnel.map((stage, i) => {
           const pct = max > 0 ? (stage.count / max) * 100 : 0;
           const prev = i > 0 ? funnel[i - 1].count : null;
@@ -35,25 +43,29 @@ export function PipelineFunnel({ funnel }: PipelineFunnelProps) {
 
           return (
             <div key={stage.stage}>
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>
+              <div className="flex items-center justify-between mb-1.5">
+                <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 500 }}>
                   {stage.stage}
                 </span>
                 <div className="flex items-center gap-2">
                   {conv !== null && (
-                    <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>
-                      {conv}%
-                    </span>
+                    <span style={{ fontSize: 11, color: "var(--muted)" }}>{conv}%</span>
                   )}
-                  <span className="text-sm font-mono font-semibold" style={{ color: "var(--fg)" }}>
+                  <span style={{
+                    fontFamily: "var(--font-cormorant), Georgia, serif",
+                    fontSize: 22, fontWeight: 300, color: "var(--fg)", letterSpacing: "-0.5px",
+                  }}>
                     {stage.count}
                   </span>
                 </div>
               </div>
-              <div className="h-6 border-2 relative overflow-hidden" style={{ borderColor: "var(--border)", background: "var(--bg-2)" }}>
+              <div style={{
+                height: 5, background: "rgba(24,20,14,0.07)",
+                borderRadius: 4, overflow: "hidden", position: "relative",
+              }}>
                 <div
                   className="absolute inset-y-0 left-0 transition-all duration-700"
-                  style={{ width: `${pct}%`, background: color, opacity: 0.85 }}
+                  style={{ width: `${pct}%`, background: color, borderRadius: 4 }}
                 />
               </div>
             </div>
@@ -62,7 +74,7 @@ export function PipelineFunnel({ funnel }: PipelineFunnelProps) {
       </div>
 
       {funnel[0]?.count === 0 && (
-        <p className="text-xs font-mono mt-3" style={{ color: "var(--muted)" }}>
+        <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 16 }}>
           No jobs yet — add a job and craft a CV to see the funnel.
         </p>
       )}
