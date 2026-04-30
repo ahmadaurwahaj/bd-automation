@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     // 1. Fetch Job, Profile and User API key
     const [targetJob, profile, user] = await Promise.all([
       prisma.job.findUnique({ where: { id: jobId, userId } }),
-      prisma.profile.findUnique({ where: { userId }, select: { baseCVText: true } }),
+      prisma.profile.findUnique({ where: { userId }, select: { baseCVText: true, cvCraftInstructions: true } }),
       prisma.user.findUnique({ where: { id: userId }, select: { anthropicKeyEnc: true } }),
     ]);
 
@@ -80,6 +80,7 @@ export async function POST(req: Request) {
             company: targetJob.company,
             jobDescription: targetJob.description,
             gaps: targetJob.gaps,
+            customInstructions: profile.cvCraftInstructions,
           });
 
           send({ type: "start", jobId: claudeJob.id });

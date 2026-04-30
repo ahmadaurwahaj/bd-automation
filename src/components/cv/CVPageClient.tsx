@@ -84,7 +84,10 @@ export function CVPageClient({
           }
           if (msg.type === "chunk") {
             accumulated += msg.text as string;
-            setStreamText(accumulated);
+            // Clean markdown/json code fences on the fly
+            let cleanText = accumulated.replace(/^```(?:json|markdown)?\s*/i, "");
+            cleanText = cleanText.replace(/\s*```\s*$/i, "");
+            setStreamText(cleanText);
           } else if (msg.type === "error") {
             throw new Error(msg.message as string);
           }
@@ -149,7 +152,7 @@ export function CVPageClient({
           {showPreview && (
             <button
               onClick={() => setShowPreview(false)}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-mono border-2 transition-colors"
+              className="flex items-center gap-2 px-5 py-2.5 text-sm font-mono border-2 transition-colors"
               style={{ borderColor: "var(--border)", color: "var(--fg)" }}
               onMouseEnter={(e) => { e.currentTarget.style.background = "var(--surface-2)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
@@ -159,13 +162,13 @@ export function CVPageClient({
           )}
 
           {isApplied ? (
-            <span className="text-xs font-mono px-3 py-1 border-2" style={{ borderColor: "var(--border)", color: "var(--muted)" }}>
+            <span className="text-xs font-mono px-4 py-2.5 border-2" style={{ borderColor: "var(--border)", color: "var(--muted)" }}>
               Read-only · Applied
             </span>
           ) : crafting ? (
             <button
               onClick={handleStop}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-mono border-2 transition-colors"
+              className="flex items-center gap-2 px-5 py-2.5 text-sm font-mono border-2 transition-colors"
               style={{ borderColor: "var(--border)", color: "var(--muted)" }}
             >
               <Loader2 size={13} className="animate-spin" /> Stop
@@ -174,7 +177,7 @@ export function CVPageClient({
             <button
               id="craft-cv-btn"
               onClick={handleCraft}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-semibold transition-colors"
+              className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold tracking-wide transition-colors"
               style={{ background: "var(--accent)", color: "var(--accent-fg)" }}
               onMouseEnter={(e) => { e.currentTarget.style.background = "var(--accent-hover)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = "var(--accent)"; }}
@@ -211,6 +214,7 @@ export function CVPageClient({
               onContentChange={setStreamText}
               baseCVContent={baseCVContent}
               readOnly={isApplied}
+              jobId={jobId}
             />
           )}
         </div>

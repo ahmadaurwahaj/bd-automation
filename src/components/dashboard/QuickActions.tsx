@@ -16,7 +16,7 @@ export function QuickActions() {
       icon: FilePen,
       label: "Add a Job",
       description: "Track a new job and craft a tailored CV",
-      href: "/jobs",
+      href: "/jobs?import=1",
       accent: false,
     },
     {
@@ -34,7 +34,7 @@ export function QuickActions() {
         const Icon = action.icon;
         return (
           <Link
-            key={action.href}
+            key={action.label}
             href={action.href}
             className="border-2 p-4 lg:p-5 flex flex-col gap-3 transition-colors group"
             style={{

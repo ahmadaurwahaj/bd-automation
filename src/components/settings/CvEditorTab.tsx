@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Loader2, Upload, AlertTriangle, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Loader2, Upload, AlertTriangle, AlertCircle, CheckCircle2, Camera, X } from "lucide-react";
 import { PdfPreview } from "@/components/cv/PdfPreview";
 import type { PDFATSIssue } from "@/lib/cv/pdf-ats-check";
 import type { ExtractedFields } from "@/lib/cv/extract";
@@ -214,13 +214,94 @@ export function CvEditorTab() {
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // ── Photo state ──────────────────────────────────────────────────────────────
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [includePhoto, setIncludePhoto] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoSuccess, setPhotoSuccess] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     async function check() {
-      const res = await fetch("/api/cv/base").catch(() => null);
-      setUploadState(res?.ok ? "has-cv" : "no-cv");
+      const [cvRes, photoRes, profileRes] = await Promise.all([
+        fetch("/api/cv/base").catch(() => null),
+        fetch("/api/settings/photo").catch(() => null),
+        fetch("/api/settings/profile").catch(() => null),
+      ]);
+      setUploadState(cvRes?.ok ? "has-cv" : "no-cv");
+      if (photoRes?.ok) {
+        // Photo exists — create object URL for preview
+        const blob = await photoRes.blob().catch(() => null);
+        if (blob) setPhotoUrl(URL.createObjectURL(blob));
+      }
+      if (profileRes?.ok) {
+        const data = await profileRes.json().catch(() => null);
+        if (data?.profile) setIncludePhoto(!!data.profile.includePhotoInCv);
+      }
     }
     check();
   }, []);
+
+  async function handlePhotoFile(file: File) {
+    const allowed = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      setPhotoError("Only JPEG, PNG, or WebP images are accepted.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError("Photo must be under 5 MB.");
+      return;
+    }
+
+    setPhotoUploading(true);
+    setPhotoError(null);
+    setPhotoSuccess(false);
+
+    const form = new FormData();
+    form.append("photo", file);
+
+    try {
+      const res = await fetch("/api/settings/photo", { method: "POST", body: form });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setPhotoError(data.error ?? "Upload failed");
+        return;
+      }
+      // Refresh preview
+      const previewRes = await fetch("/api/settings/photo");
+      if (previewRes.ok) {
+        const blob = await previewRes.blob();
+        setPhotoUrl(URL.createObjectURL(blob));
+      }
+      setPhotoSuccess(true);
+      setTimeout(() => setPhotoSuccess(false), 3000);
+    } catch {
+      setPhotoError("Upload failed — please try again.");
+    } finally {
+      setPhotoUploading(false);
+    }
+  }
+
+  async function toggleIncludePhoto(val: boolean) {
+    setIncludePhoto(val);
+    await fetch("/api/settings/photo", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ includePhotoInCv: val }),
+    });
+  }
+
+  async function removePhoto() {
+    setPhotoUrl(null);
+    setIncludePhoto(false);
+    // No DELETE endpoint needed — just hide the preview; photo stays on disk but won't be included
+    await fetch("/api/settings/photo", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ includePhotoInCv: false }),
+    });
+  }
 
   const handleFile = useCallback(async (file: File) => {
     const isPDF =
@@ -441,6 +522,121 @@ export function CvEditorTab() {
           {uploadError}
         </p>
       )}
+
+      {/* ── Photo section ─────────────────────────────────────────────────────── */}
+      <div className="border-t-2 pt-6 mt-2" style={{ borderColor: "var(--border)" }}>
+        <p className="text-xs font-mono uppercase tracking-widest mb-4" style={{ color: "var(--muted)" }}>
+          Profile Photo (CV)
+        </p>
+
+        <div className="flex items-start gap-5">
+          {/* Preview box */}
+          <div
+            className="flex-shrink-0 border-2 flex items-center justify-center overflow-hidden relative"
+            style={{
+              width: 90,
+              height: 112,
+              borderColor: "var(--border)",
+              background: "var(--surface-2)",
+            }}
+          >
+            {photoUrl ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photoUrl} alt="Profile photo" className="w-full h-full object-cover" />
+                <button
+                  onClick={removePhoto}
+                  className="absolute top-0.5 right-0.5 p-0.5"
+                  style={{ background: "var(--negative)", color: "#fff" }}
+                  title="Remove photo"
+                >
+                  <X size={10} />
+                </button>
+              </>
+            ) : (
+              <Camera size={24} style={{ color: "var(--muted)" }} />
+            )}
+          </div>
+
+          {/* Controls */}
+          <div className="flex-1 space-y-3">
+            <p className="text-sm" style={{ color: "var(--fg)" }}>
+              Upload a professional headshot to include in your tailored CV PDF. Supports JPEG, PNG, or WebP (max 5 MB).
+            </p>
+
+            <button
+              onClick={() => photoInputRef.current?.click()}
+              disabled={photoUploading}
+              className="px-4 py-2 text-xs font-mono border-2 transition-colors disabled:opacity-50 flex items-center gap-2"
+              style={{ borderColor: "var(--border)", color: "var(--fg)", background: "transparent" }}
+              onMouseEnter={(e) => { if (!photoUploading) e.currentTarget.style.background = "var(--surface-2)"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+            >
+              {photoUploading ? (
+                <><Loader2 size={12} className="animate-spin" /> Uploading...</>
+              ) : (
+                <><Upload size={12} /> {photoUrl ? "Replace photo" : "Upload photo"}</>
+              )}
+            </button>
+
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/jpeg,image/jpg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handlePhotoFile(f);
+                e.target.value = "";
+              }}
+            />
+
+            {/* Include in CV toggle */}
+            <label className="flex items-center gap-3 cursor-pointer select-none">
+              <div
+                className="relative flex-shrink-0 border-2 transition-colors"
+                style={{
+                  width: 36,
+                  height: 20,
+                  background: includePhoto ? "var(--accent)" : "var(--surface-2)",
+                  borderColor: includePhoto ? "var(--accent)" : "var(--border)",
+                }}
+                onClick={() => toggleIncludePhoto(!includePhoto)}
+              >
+                <div
+                  className="absolute top-0.5 transition-all"
+                  style={{
+                    width: 14,
+                    height: 14,
+                    background: "white",
+                    left: includePhoto ? 18 : 2,
+                  }}
+                />
+              </div>
+              <span className="text-sm" style={{ color: "var(--fg)" }}>
+                Include photo in CV
+              </span>
+            </label>
+
+            <p className="text-xs font-mono" style={{ color: "var(--muted)" }}>
+              When enabled, the photo will appear in the top-right corner of your exported PDF.
+              Disable for regions where photos on CVs are discouraged (e.g. US, UK).
+            </p>
+
+            {photoError && (
+              <p className="text-xs font-mono border-l-2 pl-3 py-1"
+                style={{ color: "var(--negative)", borderColor: "var(--negative)", background: "var(--negative-bg)" }}>
+                {photoError}
+              </p>
+            )}
+            {photoSuccess && (
+              <p className="text-xs font-mono flex items-center gap-1.5" style={{ color: "var(--positive)" }}>
+                <CheckCircle2 size={12} /> Photo uploaded successfully
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -7,9 +7,10 @@ interface PdfPreviewProps {
   url: string;
   className?: string;
   height?: string;
+  postData?: any;
 }
 
-export function PdfPreview({ url, className = "", height = "600px" }: PdfPreviewProps) {
+export function PdfPreview({ url, className = "", height = "600px", postData }: PdfPreviewProps) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,8 +24,24 @@ export function PdfPreview({ url, className = "", height = "600px" }: PdfPreview
       setError(null);
 
       try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`Failed to load PDF (${res.status})`);
+        const fetchOptions: RequestInit = postData 
+          ? {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(postData),
+            }
+          : { method: "GET" };
+
+        const res = await fetch(url, fetchOptions);
+        if (!res.ok) {
+          const text = await res.text();
+          let msg = `Failed to load PDF (${res.status})`;
+          try {
+            const data = JSON.parse(text);
+            if (data.error) msg = data.error;
+          } catch {}
+          throw new Error(msg);
+        }
         const blob = await res.blob();
         if (cancelled) return;
 
@@ -45,7 +62,7 @@ export function PdfPreview({ url, className = "", height = "600px" }: PdfPreview
     return () => {
       cancelled = true;
     };
-  }, [url]);
+  }, [url, JSON.stringify(postData)]);
 
   // Revoke on unmount
   useEffect(() => {

@@ -1,7 +1,3 @@
-// ─── Local ATS check for PDF resumes ─────────────────────────────────────────
-// Uses pdf-parse locally — no LLM calls.
-// Returns errors (block upload) and warnings (allow but flag).
-
 export interface PDFATSIssue {
   type: string;
   severity: "error" | "warning";
@@ -9,12 +5,11 @@ export interface PDFATSIssue {
   suggestion: string;
 }
 
-// pdf-parse is a CJS module; dynamic import + cast avoids ESM type mismatch.
 async function getPdfParse(): Promise<
   (buf: Buffer, opts?: object) => Promise<{ text: string; numpages: number }>
 > {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const mod = (await import("pdf-parse")) as any;
+  // @ts-ignore
+  const mod = (await import("pdf-parse/lib/pdf-parse.js")) as any;
   return mod.default ?? mod;
 }
 
@@ -25,18 +20,29 @@ export async function checkPDFATSIssues(buffer: Buffer): Promise<PDFATSIssue[]> 
   let data: { text: string; numpages: number };
   try {
     data = await pdfParse(buffer, { max: 0 });
-  } catch {
+  } catch (err: any) {
+    if (err.name === 'PasswordException' || err.message?.includes('assword')) {
+      issues.push({
+        type: "parse-error",
+        severity: "error",
+        message: "PDF is password-protected and cannot be analyzed.",
+        suggestion: "Remove password protection and upload again.",
+      });
+      return issues;
+    }
+    
     issues.push({
       type: "parse-error",
       severity: "error",
-      message: "PDF cannot be opened — it may be password-protected or corrupted.",
+      message: "PDF cannot be opened — it may be corrupted or invalid.",
       suggestion:
-        "Remove password protection, or re-export your resume as PDF from Word, Google Docs, or LibreOffice.",
+        "Re-export your resume as PDF from Word, Google Docs, or LibreOffice.",
     });
     return issues;
   }
 
   const text = data.text.trim();
+  const numpages = data.numpages;
 
   // ── Critical: no text layer ─────────────────────────────────────────────────
   if (text.length < 100) {
@@ -62,11 +68,11 @@ export async function checkPDFATSIssues(buffer: Buffer): Promise<PDFATSIssue[]> 
   }
 
   // ── Warning: more than 2 pages ──────────────────────────────────────────────
-  if (data.numpages > 2) {
+  if (numpages > 2) {
     issues.push({
       type: "too-long",
       severity: "warning",
-      message: `Resume is ${data.numpages} pages — most ATS systems and recruiters prefer 1–2 pages.`,
+      message: `Resume is ${numpages} pages — most ATS systems and recruiters prefer 1–2 pages.`,
       suggestion:
         "Condense by removing roles older than 10–12 years, cutting verbose descriptions, and summarising early-career positions.",
     });

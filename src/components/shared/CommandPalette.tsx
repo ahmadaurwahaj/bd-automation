@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Briefcase,
+  Bell,
   Settings,
   Search,
 } from "lucide-react";
@@ -22,6 +23,7 @@ interface Command {
 const COMMANDS: Command[] = [
   { id: "dashboard", label: "Dashboard", description: "Go to overview", icon: LayoutDashboard, href: "/dashboard", group: "Navigate" },
   { id: "jobs", label: "Jobs", description: "Browse and manage jobs", icon: Briefcase, href: "/jobs", group: "Navigate" },
+  { id: "followups", label: "Follow-ups", description: "Track and manage follow-ups", icon: Bell, href: "/followups", group: "Navigate" },
   { id: "settings", label: "Settings", description: "Manage profile, API key, CV", icon: Settings, href: "/settings", group: "Account" },
 ];
 

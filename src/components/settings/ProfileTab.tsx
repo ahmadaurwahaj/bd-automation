@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, KeyboardEvent } from "react";
 import { X, Loader2 } from "lucide-react";
 
 interface ProfileData {
+  email: string;          // contact email shown in CV (overrides auth email)
   fullName: string;
   phone: string;
   city: string;
@@ -25,6 +26,7 @@ interface ProfileData {
   technicalSkills: string[];
   professionalSummary: string;
   motivationSummary: string;
+  cvCraftInstructions: string;
 }
 
 const REMOTE_OPTIONS = ["remote", "hybrid", "onsite", "flexible"];
@@ -107,13 +109,14 @@ const inputStyle = { background: "var(--bg)", borderColor: "var(--border)", colo
 
 export function ProfileTab() {
   const [data, setData] = useState<ProfileData>({
-    fullName: "", phone: "", city: "", country: "Germany", headline: "",
+    email: "", fullName: "", phone: "", city: "", country: "Germany", headline: "",
     linkedinUrl: "", githubUrl: "", xingUrl: "", portfolioUrl: "",
     currentRole: "", currentCompany: "", yearsExperience: "", noticePeriod: "",
     salaryExpectationMin: "", salaryExpectationMax: "", salaryExpectationCurrency: "EUR",
     remotePreference: "", targetRoles: [], technicalSkills: [],
-    professionalSummary: "", motivationSummary: "",
+    professionalSummary: "", motivationSummary: "", cvCraftInstructions: "",
   });
+  const [authEmail, setAuthEmail] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -124,8 +127,11 @@ export function ProfileTab() {
     if (res?.ok) {
       const d = await res.json();
       const p = d.profile ?? {};
+      // d.user.email is the auth identity; shown as hint when profile.email is blank
+      if (d.user?.email) setAuthEmail(d.user.email);
       setData((prev) => ({
         ...prev,
+        email: p.email ?? "",
         fullName: p.fullName ?? "",
         phone: p.phone ?? "",
         city: p.city ?? "",
@@ -147,6 +153,7 @@ export function ProfileTab() {
         technicalSkills: p.technicalSkills ?? [],
         professionalSummary: p.professionalSummary ?? "",
         motivationSummary: p.motivationSummary ?? "",
+        cvCraftInstructions: p.cvCraftInstructions ?? "",
       }));
     }
     setLoading(false);
@@ -205,6 +212,20 @@ export function ProfileTab() {
           <Field label="Full Name">
             <input className={inputBase} style={inputStyle} value={data.fullName}
               onChange={(e) => set("fullName", e.target.value)} onFocus={focus} onBlur={blur} />
+          </Field>
+          <Field label="Contact Email (shown in CV)">
+            <input
+              className={inputBase} style={inputStyle} type="email"
+              value={data.email}
+              onChange={(e) => set("email", e.target.value)}
+              onFocus={focus} onBlur={blur}
+              placeholder={authEmail || "your@email.com"}
+            />
+            {authEmail && !data.email && (
+              <p className="text-xs font-mono mt-1" style={{ color: "var(--muted)" }}>
+                Using account email: <span style={{ color: "var(--fg)" }}>{authEmail}</span>
+              </p>
+            )}
           </Field>
           <Field label="Phone">
             <input className={inputBase} style={inputStyle} value={data.phone}
@@ -349,6 +370,33 @@ export function ProfileTab() {
             />
           </Field>
         </div>
+      </section>
+
+      {/* CV Craft Instructions */}
+      <section>
+        <p className="text-xs font-mono uppercase tracking-widest mb-1 pb-2 border-b-2" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>
+          CV Crafting Instructions
+        </p>
+        <p className="text-xs font-mono mb-4" style={{ color: "var(--muted)" }}>
+          These instructions are injected into every CV craft request. Use them to enforce your preferences — tone, emphasis, things to always or never mention.
+        </p>
+        <div
+          className="border-2 border-l-4 p-3 mb-4"
+          style={{ borderColor: "var(--border)", borderLeftColor: "var(--accent)", background: "var(--surface)" }}
+        >
+          <p className="text-xs font-mono" style={{ color: "var(--muted)" }}>
+            Examples: &quot;Always emphasise leadership experience&quot; · &quot;Never mention salary expectations&quot; · &quot;Use formal British English&quot; · &quot;Highlight open-source contributions&quot;
+          </p>
+        </div>
+        <textarea
+          rows={5}
+          className="w-full border-2 px-3 py-2.5 text-sm font-mono resize-none outline-none transition-colors"
+          style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--fg)" }}
+          value={data.cvCraftInstructions}
+          onChange={(e) => set("cvCraftInstructions", e.target.value)}
+          onFocus={focus} onBlur={blur}
+          placeholder={"Always emphasise my leadership experience.\nUse British English spelling.\nDo not mention hobbies or personal interests."}
+        />
       </section>
 
       {/* Save */}

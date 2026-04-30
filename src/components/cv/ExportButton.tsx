@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Save, Loader2, Info } from "lucide-react";
+import { Download, Save, Loader2 } from "lucide-react";
 
 interface ExportButtonProps {
   cvId?: string;
@@ -24,13 +24,11 @@ export function ExportButton({
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedCvId, setSavedCvId] = useState<string | undefined>(cvId);
-  const [injectInfo, setInjectInfo] = useState<string | null>(null);
 
   async function handleSave() {
     if (!content.trim()) return;
     setSaving(true);
     setError(null);
-    setInjectInfo(null);
 
     try {
       const res = await fetch("/api/cv/export", {
@@ -55,7 +53,6 @@ export function ExportButton({
     if (!content.trim()) return;
     setExporting(true);
     setError(null);
-    setInjectInfo(null);
 
     try {
       const res = await fetch("/api/cv/export", {
@@ -68,16 +65,6 @@ export function ExportButton({
 
       const newId = data.cv?.id ?? savedCvId;
       setSavedCvId(newId);
-
-      // Show injection coverage info
-      if (data.totalChanges > 0) {
-        const pct = Math.round((data.appliedCount / data.totalChanges) * 100);
-        setInjectInfo(
-          data.appliedCount === data.totalChanges
-            ? `All ${data.totalChanges} text change(s) injected into PDF.`
-            : `${data.appliedCount} of ${data.totalChanges} text change(s) injected (${pct}%). Remaining lines preserved as original.`
-        );
-      }
 
       // Trigger browser download
       const dl = await fetch(data.fileUrl);
@@ -134,12 +121,6 @@ export function ExportButton({
           {exporting ? "Generating..." : "Export PDF →"}
         </button>
       </div>
-
-      {injectInfo && (
-        <p className="flex items-center gap-1.5 text-xs font-mono pl-1" style={{ color: "var(--muted)" }}>
-          <Info size={11} /> {injectInfo}
-        </p>
-      )}
 
       {error && (
         <p className="text-xs font-mono border-l-2 pl-3 py-1"

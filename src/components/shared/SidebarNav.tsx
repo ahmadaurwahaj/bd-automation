@@ -6,6 +6,7 @@ import { signOut } from "next-auth/react";
 import {
   LayoutDashboard,
   Briefcase,
+  Bell,
   Settings,
   LogOut,
   X,
@@ -30,6 +31,7 @@ interface SidebarNavProps {
 const mainNav = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Jobs", href: "/jobs", icon: Briefcase },
+  { label: "Follow-ups", href: "/followups", icon: Bell },
 ];
 
 function NavContent({
@@ -94,7 +96,7 @@ function NavContent({
           const Icon = item.icon;
           return (
             <Link
-              key={item.href}
+              key={item.label}
               href={item.href}
               onClick={onClose}
               className={`flex items-center gap-2 px-2 py-2 text-sm border-l-2 transition-colors ${
@@ -181,13 +183,11 @@ export function SidebarNav({ user, onCommandPalette, open, onClose, onOpen }: Si
       </div>
 
       {/* ── Mobile drawer backdrop ── */}
-      {open && (
-        <div
-          className="lg:hidden fixed inset-0 z-40"
-          style={{ background: "rgba(5,42,30,0.4)" }}
-          onClick={onClose}
-        />
-      )}
+      <div
+        className="lg:hidden fixed inset-0 z-40"
+        style={{ background: "rgba(5,42,30,0.4)", display: open ? "block" : "none" }}
+        onClick={onClose}
+      />
 
       {/* ── Mobile drawer ── */}
       <aside

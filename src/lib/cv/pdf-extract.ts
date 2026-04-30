@@ -7,7 +7,8 @@ async function getPdfParse(): Promise<
   (buf: Buffer, opts?: object) => Promise<{ text: string }>
 > {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const mod = (await import("pdf-parse")) as any;
+  // @ts-ignore
+  const mod = (await import("pdf-parse/lib/pdf-parse.js")) as any;
   return mod.default ?? mod;
 }
 

@@ -24,6 +24,7 @@ export async function PATCH(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   let body: {
+    email?: string;
     fullName?: string;
     firstName?: string;
     lastName?: string;
@@ -53,6 +54,7 @@ export async function PATCH(req: NextRequest) {
     languages?: unknown;
     professionalSummary?: string;
     motivationSummary?: string;
+    cvCraftInstructions?: string;
   };
 
   try {
@@ -65,7 +67,8 @@ export async function PATCH(req: NextRequest) {
     const userId = session.user.id;
     const dbUpdate: Record<string, unknown> = {};
 
-    if (body.fullName !== undefined) dbUpdate.fullName = body.fullName;
+    if (body.email     !== undefined) dbUpdate.email     = body.email || null; // empty string → null (use auth email)
+    if (body.fullName  !== undefined) dbUpdate.fullName  = body.fullName;
     if (body.firstName !== undefined) dbUpdate.firstName = body.firstName;
     if (body.lastName !== undefined) dbUpdate.lastName = body.lastName;
     if (body.phone !== undefined) dbUpdate.phone = body.phone;
@@ -93,7 +96,8 @@ export async function PATCH(req: NextRequest) {
     if (body.experience !== undefined) dbUpdate.experience = body.experience;
     if (body.languages !== undefined) dbUpdate.languages = body.languages;
     if (body.professionalSummary !== undefined) dbUpdate.professionalSummary = body.professionalSummary;
-    if (body.motivationSummary !== undefined) dbUpdate.motivationSummary = body.motivationSummary;
+    if (body.motivationSummary      !== undefined) dbUpdate.motivationSummary      = body.motivationSummary;
+    if (body.cvCraftInstructions   !== undefined) dbUpdate.cvCraftInstructions   = body.cvCraftInstructions || null;
 
     const profile = await prisma.profile.upsert({
       where: { userId },

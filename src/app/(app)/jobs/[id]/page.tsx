@@ -3,19 +3,10 @@ import { redirect, notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import Link from "next/link";
 import { ApplyButton } from "@/components/apply/ApplyButton";
-import { ArrowLeft, ExternalLink, MapPin, Globe2, Zap, FileText } from "lucide-react";
-
-const statusLabel: Record<string, string> = {
-  NOT_APPLIED: "Not Applied",
-  CV_READY: "CV Ready",
-  APPLYING: "Applying",
-  PENDING_CONFIRMATION: "Pending Confirmation",
-  APPLIED: "Applied",
-  INTERVIEW: "Interview",
-  OFFER: "Offer Received",
-  REJECTED: "Rejected",
-  WITHDRAWN: "Withdrawn",
-};
+import { StatusUpdater } from "@/components/jobs/StatusUpdater";
+import { DeleteJobButton } from "@/components/jobs/DeleteJobButton";
+import { ScheduleFollowUpModal } from "@/components/followups/ScheduleFollowUpModal";
+import { ArrowLeft, ExternalLink, MapPin, Globe2, Zap, FileText, CheckCircle2, Calendar } from "lucide-react";
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -41,17 +32,18 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       {/* Back */}
       <Link
         href="/jobs"
-        className="inline-flex items-center gap-1.5 text-xs font-mono mb-6 transition-colors text-[var(--muted)] hover:text-[var(--accent)]"
+        className="inline-flex items-center gap-1.5 text-xs font-mono mb-6 transition-colors"
+        style={{ color: "var(--muted)" }}
       >
         <ArrowLeft size={12} /> Back to Jobs
       </Link>
 
       {/* Header */}
       <div className="mb-6 pb-6 border-b-2" style={{ borderColor: "var(--border)" }}>
-        <div className="flex items-start justify-between gap-4">
-          <div>
+        <div className="flex items-start gap-4">
+          <div className="flex-1 min-w-0">
             <p className="text-xs font-mono uppercase tracking-widest mb-1" style={{ color: "var(--muted)" }}>
-              {job.source} · {job.companyType ?? "company"}
+              {job.source}{job.companyType ? ` · ${job.companyType}` : ""}
             </p>
             <h1 className="text-3xl font-semibold tracking-tight">{job.title}</h1>
             <p className="text-lg font-semibold mt-1" style={{ color: "var(--accent)" }}>{job.company}</p>
@@ -79,12 +71,6 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               )}
             </div>
           </div>
-          <span
-            className="text-xs font-mono px-2 py-1 border flex-shrink-0"
-            style={{ color: "var(--muted)", borderColor: "var(--border)" }}
-          >
-            {statusLabel[job.status] ?? job.status}
-          </span>
         </div>
       </div>
 
@@ -92,6 +78,11 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: actions */}
         <div className="space-y-4">
+          {/* Status updater — client component */}
+          <div className="border-2 p-4" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
+            <StatusUpdater jobId={job.id} currentStatus={job.status} />
+          </div>
+
           {/* Salary */}
           {(job.salaryMin || job.salaryMax) && (
             <div className="border-2 p-4" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
@@ -105,15 +96,40 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             </div>
           )}
 
+          {/* Requirements I match */}
+          {job.matchReasons.length > 0 && (
+            <div className="border-2 p-4" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
+              <p className="text-xs font-mono uppercase tracking-widest mb-2" style={{ color: "var(--muted)" }}>Requirements I Match</p>
+              <ul className="space-y-1">
+                {job.matchReasons.map((r, i) => (
+                  <li key={i} className="flex items-start gap-2 text-xs font-mono">
+                    <CheckCircle2 size={11} className="flex-shrink-0 mt-0.5" style={{ color: "var(--positive)" }} />
+                    <span style={{ color: "var(--fg)" }}>{r}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Gaps */}
           {job.gaps.length > 0 && (
             <div className="border-2 p-4" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
-              <p className="text-xs font-mono uppercase tracking-widest mb-2" style={{ color: "var(--muted)" }}>Identified Gaps</p>
+              <p className="text-xs font-mono uppercase tracking-widest mb-2" style={{ color: "var(--muted)" }}>Gaps</p>
               <ul className="space-y-1">
                 {job.gaps.map((g, i) => (
-                  <li key={i} className="text-xs font-mono border-l-2 pl-2" style={{ color: "var(--fg)", borderColor: "var(--negative)" }}>{g}</li>
+                  <li key={i} className="text-xs font-mono border-l-2 pl-2" style={{ color: "var(--fg)", borderColor: "var(--negative)" }}>
+                    {g}
+                  </li>
                 ))}
               </ul>
+            </div>
+          )}
+
+          {/* Posted date */}
+          {job.postedAt && (
+            <div className="flex items-center gap-2 text-xs font-mono" style={{ color: "var(--muted)" }}>
+              <Calendar size={11} />
+              Posted {job.postedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
             </div>
           )}
 
@@ -122,8 +138,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             href={job.applicationUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-4 py-2.5 text-sm font-mono border-2 transition-colors border-[var(--border)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
-            style={{ background: "transparent" }}
+            className="flex items-center gap-2 px-4 py-2.5 text-sm font-mono border-2 transition-colors"
+            style={{ borderColor: "var(--border)", color: "var(--muted)", background: "transparent" }}
           >
             <ExternalLink size={13} /> View Original Posting
           </a>
@@ -133,7 +149,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             hasTailoredCV ? (
               <Link
                 href={`/jobs/${job.id}/cv`}
-                className="flex items-center gap-2 px-4 py-2.5 text-sm font-mono border-2 transition-colors hover:bg-[var(--surface-2)]"
+                className="flex items-center gap-2 px-4 py-2.5 text-sm font-mono border-2 transition-colors"
                 style={{ borderColor: "var(--border)", color: "var(--muted)", background: "transparent" }}
               >
                 <FileText size={13} /> View Applied CV
@@ -142,15 +158,23 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           ) : (
             <Link
               href={`/jobs/${job.id}/cv`}
-              className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-2 transition-colors border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--surface-2)]"
-              style={{ background: "transparent" }}
+              className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-2 transition-colors"
+              style={{ borderColor: "var(--accent)", color: "var(--accent)", background: "transparent" }}
             >
               <FileText size={13} /> {hasTailoredCV ? "Edit Tailored CV" : "Craft CV →"}
             </Link>
           )}
 
-          {/* Apply */}
+          {/* Auto-apply */}
           <ApplyButton jobId={job.id} hasTailoredCV={hasTailoredCV} jobStatus={job.status} />
+
+          {/* Follow-up */}
+          <ScheduleFollowUpModal jobId={job.id} jobTitle={job.title} />
+
+          {/* Delete */}
+          <div className="pt-2 border-t-2" style={{ borderColor: "var(--border)" }}>
+            <DeleteJobButton jobId={job.id} variant="full" redirectTo="/jobs" />
+          </div>
         </div>
 
         {/* Right: Job description */}
@@ -159,12 +183,15 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             <p className="text-xs font-mono uppercase tracking-widest mb-4" style={{ color: "var(--muted)" }}>
               Job Description
             </p>
-            <div
-              className="text-sm leading-relaxed whitespace-pre-wrap"
-              style={{ color: "var(--fg)" }}
-            >
-              {job.description}
-            </div>
+            {job.description ? (
+              <div className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: "var(--fg)" }}>
+                {job.description}
+              </div>
+            ) : (
+              <p className="text-xs font-mono italic" style={{ color: "var(--muted)" }}>
+                No description provided. Add one by editing the job or crafting a CV.
+              </p>
+            )}
           </div>
         </div>
       </div>

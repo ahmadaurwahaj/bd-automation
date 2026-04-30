@@ -70,6 +70,7 @@ model Profile {
   headline                String?
   professionalSummary     String?
   motivationSummary       String?
+  cvCraftInstructions     String?   // injected into AI craft prompt as user-specific instructions
 
   // Work authorization
   workPermit              String?
@@ -139,6 +140,10 @@ model Profile {
   baseCVUrl               String?
   baseCVText              String?
 
+  // CV photo preferences
+  includePhotoInCv        Boolean   @default(false)
+  profilePhotoPath        String?   // local path: data/users/{id}/photo.{ext}
+
   // Portal credentials (AES-256-GCM -- same pattern as anthropicKeyEnc)
   stepstoneEmail          String?
   stepstonePasswordEnc    String?
@@ -182,13 +187,14 @@ model Job {
   applicationUrl    String
 
   // Source
-  source            String      // stepstone, xing, greenhouse, lever, workday, other
+  source            String      // stepstone, xing, greenhouse, lever, workday, manual, other
   externalId        String?     // ID from source platform
+  postedAt          DateTime?   // When the job was originally posted
 
   // Match data
   matchScore        Int?        // 0-100
-  matchReasons      String[]
-  gaps              String[]
+  matchReasons      String[]    // Requirements the user meets
+  gaps              String[]    // Requirements the user lacks
   isShortlisted     Boolean     @default(false)
 
   // Status
@@ -315,8 +321,13 @@ model FollowUp {
   emailSubject  String?
   emailBody     String?     @db.Text
   sentAt        DateTime?
-  attempt       Int         @default(1)   // max 2
+  attempt       Int         @default(1)
   notes         String?
+
+  // Contact info for this follow-up
+  contactName   String?
+  contactEmail  String?
+  contactRole   String?
 
   createdAt     DateTime    @default(now())
 }
