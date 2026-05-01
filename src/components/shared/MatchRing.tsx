@@ -14,7 +14,7 @@ export function MatchRing({ pct, size = 36, color = "#1B4A5C", strokeWidth = 3 }
     <svg
       width={size}
       height={size}
-      style={{ transform: "rotate(-90deg)", flexShrink: 0 }}
+      style={{ flexShrink: 0 }}
     >
       <circle
         cx={size / 2}
@@ -33,7 +33,22 @@ export function MatchRing({ pct, size = 36, color = "#1B4A5C", strokeWidth = 3 }
         strokeWidth={strokeWidth}
         strokeDasharray={`${dash} ${circ}`}
         strokeLinecap="round"
+        style={{ transform: "rotate(-90deg)", transformOrigin: "center" }}
       />
+      <text
+        x="50%"
+        y="50%"
+        dominantBaseline="central"
+        textAnchor="middle"
+        style={{
+          fontSize: size * 0.35,
+          fontWeight: 700,
+          fontFamily: "var(--font-plus-jakarta)",
+          fill: color,
+        }}
+      >
+        {pct}
+      </text>
     </svg>
   );
 }

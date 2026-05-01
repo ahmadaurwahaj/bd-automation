@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { LayoutDashboard, Briefcase, Bell, Settings, LogOut, X, Menu } from "lucide-react";
+import { LayoutDashboard, Briefcase, Bell, Settings, LogOut, X, Menu, FileText } from "lucide-react";
 
 interface NavUser {
   email: string;
@@ -20,9 +20,10 @@ interface SidebarNavProps {
 }
 
 const mainNav = [
-  { label: "Dashboard",  href: "/dashboard", icon: LayoutDashboard },
-  { label: "Browse Jobs",href: "/jobs",       icon: Briefcase       },
-  { label: "Follow-ups", href: "/followups",  icon: Bell            },
+  { label: "Dashboard",   href: "/dashboard",    icon: LayoutDashboard },
+  { label: "Browse Jobs", href: "/jobs",         icon: Briefcase       },
+  { label: "Applications",href: "/applications", icon: FileText        },
+  { label: "Follow-ups",  href: "/followups",    icon: Bell            },
 ];
 
 function DossierLogo() {

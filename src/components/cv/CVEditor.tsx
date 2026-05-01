@@ -15,7 +15,7 @@ interface CVEditorProps {
   onContentChange?: (v: string) => void;
 }
 
-type Tab = "stream" | "structured" | "pdf";
+type Tab = "structured" | "pdf";
 
 export function CVEditor({
   initialContent = "",
@@ -27,7 +27,7 @@ export function CVEditor({
   onContentChange,
 }: CVEditorProps) {
   const preRef = useRef<HTMLPreElement>(null);
-  const [tab, setTab] = useState<Tab>("stream");
+  const [tab, setTab] = useState<Tab>("structured");
   // Track whether we already auto-switched after the current craft run so
   // subsequent edits (which also change currentContent) don't force the tab.
   const hasAutoSwitchedRef = useRef(false);
@@ -42,17 +42,8 @@ export function CVEditor({
     }
   }, [streaming, streamingText]);
 
-  // Tab auto-management: stream while crafting, editor once per craft complete.
-  // Does NOT react to content changes caused by user edits.
-  useEffect(() => {
-    if (streaming) {
-      setTab("stream");
-      hasAutoSwitchedRef.current = false; // reset for next craft run
-    } else if (currentContent && !hasAutoSwitchedRef.current) {
-      hasAutoSwitchedRef.current = true;
-      setTab("structured");
-    }
-  }, [streaming, currentContent]);
+  // Tab auto-management removed since we only have editor and pdf tabs.
+  // The Editor tab will safely handle rendering while streaming.
 
   const charCount = currentContent.length;
   const hasContent = !!currentContent;
@@ -61,12 +52,13 @@ export function CVEditor({
   const TabBtn = ({ id, label }: { id: Tab; label: string }) => (
     <button
       onClick={() => setTab(id)}
-      disabled={id !== "stream" && !hasContent}
-      className="px-4 py-2 text-[10px] font-mono uppercase tracking-widest transition-colors disabled:opacity-30"
+      disabled={id !== "structured" && !hasContent}
+      className="px-4 py-3 transition-colors disabled:opacity-30"
       style={{
         borderBottom: tab === id ? "2px solid var(--accent)" : "2px solid transparent",
-        color:        tab === id ? "var(--accent)" : "var(--muted)",
+        color:        tab === id ? "var(--fg)" : "var(--muted)",
         background:   "transparent",
+        fontSize: 13, fontWeight: tab === id ? 600 : 500, outline: "none", cursor: "pointer",
       }}
     >
       {label}
@@ -77,12 +69,11 @@ export function CVEditor({
     <div className="flex flex-col h-full">
       {/* Header bar */}
       <div
-        className="flex items-center justify-between px-4 border-b-2 flex-shrink-0"
-        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+        className="flex items-center justify-between px-4 flex-shrink-0"
+        style={{ borderBottom: "1px solid var(--border)", background: "var(--surface)" }}
       >
         {/* Tab switcher */}
         <div className="flex items-center">
-          <TabBtn id="stream"     label="Raw" />
           <TabBtn id="structured" label="Editor" />
           <TabBtn id="pdf"        label="PDF Preview" />
         </div>
@@ -90,14 +81,14 @@ export function CVEditor({
         <div className="flex items-center gap-4 pr-2">
           {streaming && (
             <span
-              className="text-[10px] font-mono uppercase tracking-widest flex items-center gap-1.5 animate-pulse"
+              className="text-xs font-semibold flex items-center gap-1.5 animate-pulse"
               style={{ color: "var(--accent)" }}
             >
-              <Loader2 size={10} className="animate-spin" />
+              <Loader2 size={13} className="animate-spin" />
               AI generating…
             </span>
           )}
-          <span className="text-[10px] font-mono" style={{ color: "var(--muted)" }}>
+          <span className="text-xs" style={{ color: "var(--muted)", fontWeight: 500 }}>
             {charCount.toLocaleString()} chars
           </span>
         </div>
@@ -105,33 +96,6 @@ export function CVEditor({
 
       {/* Content area */}
       <div className="flex-1 overflow-hidden relative">
-
-        {/* ── Raw stream tab ──────────────────────────────────────────────── */}
-        <div
-          className="absolute inset-0"
-          style={{ display: tab === "stream" ? "flex" : "none", flexDirection: "column" }}
-        >
-          <pre
-            ref={preRef}
-            className="flex-1 overflow-y-auto text-xs font-mono leading-relaxed whitespace-pre-wrap p-8 outline-none"
-            style={{ color: "var(--fg)", background: "var(--bg)" }}
-          >
-            {currentContent || (
-              <span style={{ color: "var(--muted)" }}>
-                {streaming ? "Receiving AI response\u2026" : "Click \u201cCraft CV\u201d to generate a tailored CV."}
-              </span>
-            )}
-          </pre>
-
-          {streaming && (
-            <div
-              className="px-8 py-3 border-t-2 text-center text-[10px] font-mono flex-shrink-0"
-              style={{ borderColor: "var(--border)", background: "var(--bg-2)", color: "var(--muted)" }}
-            >
-              Streaming — switch to Review tab once complete to verify your data.
-            </div>
-          )}
-        </div>
 
         {/* ── Editor tab ──────────────────────────────────────────────────── */}
         <div
@@ -147,8 +111,8 @@ export function CVEditor({
             />
           ) : (
             <div className="p-8">
-              <p className="text-sm font-mono" style={{ color: "var(--muted)" }}>
-                Craft a CV first to edit the content.
+              <p className="text-sm" style={{ color: "var(--muted)", fontWeight: 500 }}>
+                {streaming ? "Crafting your CV..." : "Click \"Craft CV\" to generate a tailored CV."}
               </p>
             </div>
           )}
@@ -166,7 +130,7 @@ export function CVEditor({
               />
             ) : (
               <div className="p-8">
-                <p className="text-sm font-mono" style={{ color: "var(--muted)" }}>
+                <p className="text-sm" style={{ color: "var(--muted)", fontWeight: 500 }}>
                   Craft a CV first to preview the PDF.
                 </p>
               </div>
@@ -177,14 +141,14 @@ export function CVEditor({
 
       {/* Footer */}
       <div
-        className="px-6 py-2 flex items-center justify-between border-t-2 flex-shrink-0"
-        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+        className="px-6 py-2 flex items-center justify-between flex-shrink-0"
+        style={{ borderTop: "1px solid var(--border)", background: "var(--surface)" }}
       >
-        <span className="text-[10px] font-mono uppercase tracking-widest" style={{ color: "var(--muted)" }}>
+        <span style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
           {readOnly ? "Read-only · Applied" : "Powered by Claude AI"}
         </span>
         {!streaming && hasContent && tab === "structured" && !readOnly && (
-          <span className="text-[10px] font-mono" style={{ color: "var(--muted)" }}>
+          <span style={{ fontSize: 12, fontWeight: 500, color: "var(--muted)" }}>
             Edits update the PDF automatically when you switch to PDF Preview
           </span>
         )}

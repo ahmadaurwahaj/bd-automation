@@ -122,29 +122,29 @@ export function CVPageClient({
     <div className="flex flex-col h-screen" style={{ background: "var(--bg)" }}>
       {/* Top bar */}
       <div
-        className="flex items-center gap-4 px-6 py-3 border-b-2 flex-shrink-0"
-        style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+        className="flex items-center gap-4 px-6 py-4 flex-shrink-0"
+        style={{ background: "var(--surface)", borderBottom: "1px solid var(--border)" }}
       >
-        <Link
-          href={`/jobs/${jobId}`}
-          className="flex items-center gap-1.5 text-xs font-mono transition-colors"
-          style={{ color: "var(--muted)" }}
+        <button
+          onClick={() => router.back()}
+          className="flex items-center gap-1.5 transition-colors"
+          style={{ color: "var(--muted)", fontSize: 13, fontWeight: 500, background: "transparent", border: "none" }}
         >
-          <ArrowLeft size={12} /> Back
-        </Link>
+          <ArrowLeft size={14} /> Back
+        </button>
 
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-mono uppercase tracking-widest" style={{ color: "var(--muted)" }}>
+        <div className="flex-1 min-w-0 ml-4">
+          <p style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 2 }}>
             Tailoring CV for
           </p>
-          <p className="text-sm font-semibold truncate">
+          <p className="truncate" style={{ fontSize: 14, fontWeight: 600, color: "var(--fg)" }}>
             {jobTitle} <span style={{ color: "var(--accent)" }}>@ {company}</span>
           </p>
         </div>
 
         <div className="flex items-center gap-3 flex-shrink-0">
           {error && (
-            <p className="text-xs font-mono border-l-2 pl-2" style={{ color: "var(--negative)", borderColor: "var(--negative)" }}>
+            <p style={{ fontSize: 12, borderLeft: "2px solid var(--negative)", paddingLeft: 8, color: "var(--negative)" }}>
               {error}
             </p>
           )}
@@ -152,37 +152,39 @@ export function CVPageClient({
           {showPreview && (
             <button
               onClick={() => setShowPreview(false)}
-              className="flex items-center gap-2 px-5 py-2.5 text-sm font-mono border-2 transition-colors"
-              style={{ borderColor: "var(--border)", color: "var(--fg)" }}
+              className="flex items-center gap-2 transition-colors"
+              style={{ border: "1px solid var(--border)", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 600, color: "var(--fg)" }}
               onMouseEnter={(e) => { e.currentTarget.style.background = "var(--surface-2)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
             >
-              <FileText size={13} /> Back to Edit
+              <FileText size={14} /> Back to Edit
             </button>
           )}
 
           {isApplied ? (
-            <span className="text-xs font-mono px-4 py-2.5 border-2" style={{ borderColor: "var(--border)", color: "var(--muted)" }}>
+            <span style={{ border: "1px solid var(--border)", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 500, color: "var(--muted)" }}>
               Read-only · Applied
             </span>
           ) : crafting ? (
             <button
               onClick={handleStop}
-              className="flex items-center gap-2 px-5 py-2.5 text-sm font-mono border-2 transition-colors"
-              style={{ borderColor: "var(--border)", color: "var(--muted)" }}
+              className="flex items-center gap-2 transition-colors"
+              style={{ border: "1px solid var(--border)", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 600, color: "var(--muted)" }}
+              onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--negative)"; e.currentTarget.style.color = "var(--negative)"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--muted)"; }}
             >
-              <Loader2 size={13} className="animate-spin" /> Stop
+              <Loader2 size={14} className="animate-spin" /> Stop
             </button>
           ) : (
             <button
               id="craft-cv-btn"
               onClick={handleCraft}
-              className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold tracking-wide transition-colors"
-              style={{ background: "var(--accent)", color: "var(--accent-fg)" }}
+              className="flex items-center gap-2 transition-colors"
+              style={{ background: "var(--accent)", color: "var(--accent-fg)", borderRadius: 8, border: "none", padding: "9px 20px", fontSize: 13, fontWeight: 600, cursor: "pointer", boxShadow: "0 2px 8px rgba(27,74,92,0.25)" }}
               onMouseEnter={(e) => { e.currentTarget.style.background = "var(--accent-hover)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = "var(--accent)"; }}
             >
-              <Sparkles size={13} />
+              <Sparkles size={14} />
               {streamText ? "Re-craft" : "Craft CV"}
             </button>
           )}

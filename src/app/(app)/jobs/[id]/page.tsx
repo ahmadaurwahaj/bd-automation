@@ -6,6 +6,7 @@ import { ApplyButton } from "@/components/apply/ApplyButton";
 import { StatusUpdater } from "@/components/jobs/StatusUpdater";
 import { DeleteJobButton } from "@/components/jobs/DeleteJobButton";
 import { ScheduleFollowUpModal } from "@/components/followups/ScheduleFollowUpModal";
+import { BackButton } from "@/components/shared/BackButton";
 import { ArrowLeft, ExternalLink, MapPin, Globe2, Zap, FileText, CheckCircle2, Calendar, AlertTriangle } from "lucide-react";
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -30,14 +31,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   return (
     <div className="p-4 lg:p-8 max-w-5xl">
       {/* Back */}
-      <style>{`.job-back-link { color: var(--muted); } .job-back-link:hover { color: var(--accent); }`}</style>
-      <Link
-        href="/jobs"
-        className="job-back-link inline-flex items-center gap-1.5 text-xs mb-6 transition-colors"
-        style={{ textDecoration: "none", fontWeight: 500 }}
-      >
-        <ArrowLeft size={12} /> Back to Jobs
-      </Link>
+      <BackButton label="Back to Jobs" />
 
       {/* Header */}
       <div className="mb-6 pb-6" style={{ borderBottom: "1px solid var(--border)" }}>

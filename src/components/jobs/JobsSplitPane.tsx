@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { MatchRing } from "@/components/shared/MatchRing";
 import { JobImportPanel } from "@/components/jobs/JobImportPanel";
-import { StatusUpdater } from "@/components/jobs/StatusUpdater";
-import { FileText } from "lucide-react";
+import { FileText, Search, Star, Trash2 } from "lucide-react";
 
 /* ── Tokens ── */
 const BG     = "#F4F0E8";
@@ -69,6 +69,7 @@ export interface JobItem {
   postedAt: Date | null;
   applicationUrl: string;
   companyType: string | null;
+  isShortlisted?: boolean;
 }
 
 /* ── Helpers ── */
@@ -116,7 +117,6 @@ function buildAiText(job: JobItem) {
 const FILTERS = ["All Roles", "Remote Only", "High Match (90%+)", "Full-time"] as const;
 
 const BROWSE_STATUSES = new Set(["NOT_APPLIED", "CV_READY"]);
-const APPLIED_STATUSES = new Set(["APPLIED", "INTERVIEW", "OFFER", "REJECTED", "WITHDRAWN"]);
 
 const STATUS_LABEL: Record<string, string> = {
   APPLIED: "Applied",
@@ -137,14 +137,15 @@ const STATUS_COLOR: Record<string, { bg: string; color: string }> = {
 
 /* ── Main Component ── */
 export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
+  const router = useRouter();
   const [sel, setSel] = useState<JobItem | null>(jobs[0] ?? null);
   const [filter, setFilter] = useState<string>("All Roles");
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<"browse" | "applications">("browse");
+  const [tab, setTab] = useState<"browse" | "starred">("browse");
 
   const browseJobs = jobs.filter((j) => BROWSE_STATUSES.has(j.status));
-  const appJobs    = jobs.filter((j) => APPLIED_STATUSES.has(j.status));
-  const baseList   = tab === "browse" ? browseJobs : appJobs;
+  const starredJobs = jobs.filter((j) => j.isShortlisted);
+  const baseList   = tab === "browse" ? browseJobs : starredJobs;
 
   const shown = baseList.filter((j) => {
     if (q && ![j.title, j.company].join(" ").toLowerCase().includes(q.toLowerCase())) return false;
@@ -155,27 +156,30 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
     return true;
   });
 
+  useEffect(() => {
+    if (!sel || !shown.some((j) => j.id === sel.id)) {
+      setSel(shown[0] ?? null);
+    }
+  }, [shown, sel]);
+
   return (
     <div style={{ display: "flex", flex: 1, height: "100%", overflow: "hidden" }}>
 
-      {/* ── Left list panel ── */}
       <div style={{ width: 360, flexShrink: 0, display: "flex", flexDirection: "column", height: "100%", borderRight: `1px solid ${BDR}`, background: SBGW }}>
 
-        {/* Panel header */}
         <div style={{ padding: "20px 20px 14px", borderBottom: `1px solid ${BDR}` }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
             <h2 style={{ fontFamily: SERIF, fontSize: 24, fontWeight: 400, color: TEXT, letterSpacing: "-0.3px", fontStyle: "italic" }}>
-              {tab === "browse" ? (<>Browse <span style={{ fontStyle: "normal", fontWeight: 600 }}>Jobs</span></>) : (<>My <span style={{ fontStyle: "normal", fontWeight: 600 }}>Applications</span></>)}
+              {tab === "browse" ? (<>Browse <span style={{ fontStyle: "normal", fontWeight: 600 }}>Jobs</span></>) : (<>My <span style={{ fontStyle: "normal", fontWeight: 600 }}>Starred</span></>)}
             </h2>
             <JobImportPanel />
           </div>
 
-          {/* Tabs */}
           <div style={{ display: "flex", gap: 4, marginBottom: 14, background: "rgba(24,20,14,0.05)", borderRadius: 8, padding: 4 }}>
-            {(["browse", "applications"] as const).map((t) => (
+            {(["browse", "starred"] as const).map((t) => (
               <button
                 key={t}
-                onClick={() => { setTab(t); setSel(null); }}
+                onClick={() => setTab(t)}
                 style={{
                   flex: 1, padding: "6px 0", borderRadius: 6, cursor: "pointer", border: "none",
                   fontFamily: "Plus Jakarta Sans, sans-serif", fontSize: 12.5, fontWeight: tab === t ? 600 : 400,
@@ -185,12 +189,18 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
                   transition: "all 0.15s",
                 }}
               >
-                {t === "browse" ? `Browse (${browseJobs.length})` : `Applications (${appJobs.length})`}
+                {t === "browse" ? "Browse" : "Starred"}
+                <span style={{
+                  marginLeft: 8, padding: "2px 6px", borderRadius: 4,
+                  background: tab === t ? "rgba(24,20,14,0.06)" : "transparent",
+                  color: tab === t ? TEXT : MUT, fontSize: 11, fontWeight: 600,
+                }}>
+                  {t === "browse" ? browseJobs.length : starredJobs.length}
+                </span>
               </button>
             ))}
           </div>
 
-          {/* Search */}
           <div style={{
             display: "flex", alignItems: "center", gap: 8,
             background: CARD, border: `1px solid ${BDR}`, borderRadius: 8,
@@ -200,12 +210,11 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder={tab === "browse" ? "Search roles or companies…" : "Search applications…"}
+              placeholder={tab === "browse" ? "Search roles or companies…" : "Search starred…"}
               style={{ border: "none", background: "transparent", flex: 1, fontSize: 13.5, color: TEXT, outline: "none", fontFamily: "Plus Jakarta Sans, sans-serif" }}
             />
           </div>
 
-          {/* Filter pills — browse only */}
           {tab === "browse" && (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {FILTERS.map((f) => (
@@ -224,10 +233,9 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
               ))}
             </div>
           )}
-          <div style={{ marginTop: 10, fontSize: 11.5, color: MUT }}>{shown.length} {tab === "browse" ? "role" : "application"}{shown.length !== 1 ? "s" : ""}</div>
+          <div style={{ marginTop: 10, fontSize: 11.5, color: MUT }}>{shown.length} {tab === "browse" ? "role" : "star"}{shown.length !== 1 ? "s" : ""}</div>
         </div>
 
-        {/* Job list */}
         <div style={{ overflowY: "auto", flex: 1, padding: "10px 12px" }}>
           {shown.map((job) => {
             const active = sel?.id === job.id;
@@ -261,20 +269,12 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
                     </div>
                     <div style={{ fontSize: 12, color: MUT }}>{job.company}</div>
                   </div>
-                  {tab === "browse" && job.matchScore !== null && (
+                  {job.matchScore !== null && (
                     <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0, marginLeft: 8 }}>
                       <MatchRing pct={job.matchScore} size={28} color={mc} strokeWidth={2.5} />
                       <span style={{ fontSize: 12, fontWeight: 700, color: mc }}>{job.matchScore}%</span>
                     </div>
                   )}
-                {tab === "applications" && (() => {
-                    const sc = STATUS_COLOR[job.status] ?? { bg: "rgba(24,20,14,0.06)", color: MUT };
-                    return (
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 5, background: sc.bg, color: sc.color, flexShrink: 0, marginLeft: 8 }}>
-                        {STATUS_LABEL[job.status] ?? job.status}
-                      </span>
-                    );
-                  })()}
                 </div>
                 <div style={{ display: "flex", gap: 12, fontSize: 11.5, color: MUT, alignItems: "center" }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 3 }}><IcPin /> {location}</span>
@@ -292,79 +292,125 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
         </div>
       </div>
 
-      {/* ── Right detail panel ── */}
       {sel ? (
         <div style={{ flex: 1, overflowY: "auto", padding: "36px 48px", background: BG }}>
 
           {/* Header */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 22 }}>
-            <div style={{ display: "flex", gap: 18, alignItems: "flex-start" }}>
-              <div style={{
-                width: 54, height: 54, borderRadius: 12, flexShrink: 0,
-                background: CARD, border: `1px solid ${BDR}`,
-                display: "flex", alignItems: "center", justifyContent: "center",
-                fontFamily: SERIF, fontSize: 24, fontWeight: 500, color: TEAL,
-                boxShadow: SHADOW_S,
-              }}>
-                {sel.company[0]}
-              </div>
-              <div>
-                <h1 style={{ fontFamily: SERIF, fontSize: 30, fontWeight: 400, color: TEXT, letterSpacing: "-0.5px", lineHeight: 1.15, marginBottom: 6 }}>
-                  {sel.title}
-                </h1>
-                <div style={{ display: "flex", gap: 18, fontSize: 13.5, color: MUT, flexWrap: "wrap", alignItems: "center" }}>
-                  <span style={{ fontWeight: 600, color: TEXT }}>{sel.company}</span>
-                  {(sel.remotePolicy || sel.location) && (
-                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                      <IcPin /> {sel.remotePolicy === "remote" ? "Remote" : sel.location}
-                    </span>
-                  )}
-                  {formatSalary(sel.salaryMin, sel.salaryMax, sel.salaryCurrency) && (
-                    <span>{formatSalary(sel.salaryMin, sel.salaryMax, sel.salaryCurrency)}</span>
-                  )}
-                  {sel.postedAt && (
-                    <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
-                      <IcClock /> Posted {timeAgo(sel.postedAt)}
-                    </span>
-                  )}
+          <div style={{ display: "flex", flexDirection: "column", gap: 24, marginBottom: 32 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <div style={{ display: "flex", gap: 18, alignItems: "flex-start" }}>
+                <div style={{
+                  width: 54, height: 54, borderRadius: 12, flexShrink: 0,
+                  background: CARD, border: `1px solid ${BDR}`,
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  fontFamily: SERIF, fontSize: 24, fontWeight: 500, color: TEAL,
+                  boxShadow: SHADOW_S,
+                }}>
+                  {sel.company[0]}
                 </div>
+                <div>
+                  <h1 style={{ fontFamily: SERIF, fontSize: 30, fontWeight: 400, color: TEXT, letterSpacing: "-0.5px", lineHeight: 1.15, marginBottom: 6 }}>
+                    {sel.title}
+                  </h1>
+                  <div style={{ display: "flex", gap: 18, fontSize: 13.5, color: MUT, flexWrap: "wrap", alignItems: "center" }}>
+                    <span style={{ fontWeight: 600, color: TEXT }}>{sel.company}</span>
+                    {(sel.remotePolicy || sel.location) && (
+                      <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                        <IcPin /> {sel.remotePolicy === "remote" ? "Remote" : sel.location}
+                      </span>
+                    )}
+                    {formatSalary(sel.salaryMin, sel.salaryMax, sel.salaryCurrency) && (
+                      <span>{formatSalary(sel.salaryMin, sel.salaryMax, sel.salaryCurrency)}</span>
+                    )}
+                    {sel.postedAt && (
+                      <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                        <IcClock /> Posted {timeAgo(sel.postedAt)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Secondary Actions */}
+              <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+                {!sel.isShortlisted && (
+                  <button
+                    title="Not Interested"
+                    onClick={async () => {
+                      if (!confirm(`Are you sure you're not interested in ${sel.company}? This will delete the job.`)) return;
+                      try {
+                        await fetch(`/api/jobs/${sel.id}`, { method: "DELETE" });
+                        setSel(null);
+                        router.refresh();
+                      } catch (e) {
+                        console.error("Failed to delete job", e);
+                      }
+                    }}
+                    style={{
+                      width: 36, height: 36, borderRadius: 8, cursor: "pointer",
+                      border: `1px solid ${BDR}`, background: "transparent", color: "var(--negative)",
+                      display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.15s",
+                    }}
+                    onMouseEnter={(e) => { e.currentTarget.style.background = "var(--negative-bg)"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
+                <button
+                  title={sel.isShortlisted ? "Unstar" : "Star"}
+                  onClick={async () => {
+                    try {
+                      await fetch(`/api/jobs/${sel.id}/star`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ isShortlisted: !sel.isShortlisted }),
+                      });
+                      setSel({ ...sel, isShortlisted: !sel.isShortlisted });
+                      router.refresh();
+                    } catch (e) {
+                      console.error("Failed to star job", e);
+                    }
+                  }}
+                  style={{
+                    width: 36, height: 36, borderRadius: 8, cursor: "pointer",
+                    border: `1px solid ${BDR}`, background: sel.isShortlisted ? "#FFF8E7" : "transparent", 
+                    color: sel.isShortlisted ? "#D4A017" : MUT,
+                    display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.15s",
+                  }}
+                >
+                  <Star size={16} fill={sel.isShortlisted ? "#D4A017" : "none"} strokeWidth={sel.isShortlisted ? 1 : 2} />
+                </button>
               </div>
             </div>
-            <div style={{ display: "flex", gap: 12, flexShrink: 0, alignItems: "flex-end", paddingBottom: 2 }}>
-              {/* Status Updater (only in Applications tab) */}
-              {tab === "applications" && (
-                <div style={{ width: 160 }}>
-                  <StatusUpdater jobId={sel.id} currentStatus={sel.status} />
-                </div>
-              )}
-              
-              {/* Craft CV button */}
+
+            {/* Primary Actions */}
+            <div style={{ display: "flex", gap: 12, paddingLeft: 72 }}>
               <Link
                 href={`/jobs/${sel.id}/cv`}
                 style={{
-                  padding: "9px 16px", borderRadius: 7, cursor: "pointer", fontSize: 13, fontWeight: 600,
+                  padding: "10px 20px", borderRadius: 8, cursor: "pointer", fontSize: 13.5, fontWeight: 600,
                   border: `1px solid ${TEAL}`, background: TEAL_L, color: TEAL,
-                  textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6,
+                  textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8,
                   transition: "all 0.15s",
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = TEAL; e.currentTarget.style.color = "white"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = TEAL_L; e.currentTarget.style.color = TEAL; }}
               >
-                <FileText size={13} />
-                {APPLIED_STATUSES.has(sel.status) ? "View CV" : "Craft CV →"}
+                <FileText size={15} />
+                Craft CV →
               </Link>
-              {/* Apply Now — always shown */}
               {sel.applicationUrl && (
                 <Link
                   href={sel.applicationUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
-                    padding: "9px 24px", borderRadius: 7, border: "none", cursor: "pointer",
+                    padding: "10px 24px", borderRadius: 8, border: "none", cursor: "pointer",
                     background: RUST, color: "white", fontSize: 13.5, fontWeight: 600,
-                    boxShadow: "0 2px 8px rgba(191,91,39,0.3)",
                     textDecoration: "none", display: "inline-flex", alignItems: "center",
+                    boxShadow: "0 2px 8px rgba(191,91,39,0.28)", transition: "background 0.15s",
                   }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = "#A84F22"; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = RUST; }}
                 >
                   Apply Now
                 </Link>

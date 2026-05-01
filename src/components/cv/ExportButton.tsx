@@ -94,14 +94,14 @@ export function ExportButton({
           id="cv-save-btn"
           onClick={handleSave}
           disabled={disabled || busy}
-          className="flex items-center gap-2 px-4 py-2.5 text-sm font-mono border-2 transition-colors disabled:opacity-50"
-          style={{ borderColor: "var(--border)", color: "var(--fg)", background: "transparent" }}
+          className="flex items-center gap-2 transition-colors disabled:opacity-50"
+          style={{ border: "1px solid var(--border)", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 600, color: "var(--fg)", background: "transparent" }}
           onMouseEnter={(e) => {
             if (!disabled && !busy) e.currentTarget.style.background = "var(--surface-2)";
           }}
           onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
         >
-          {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+          {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
           {saving ? "Saving..." : "Save"}
         </button>
 
@@ -110,21 +110,20 @@ export function ExportButton({
           id="cv-export-btn"
           onClick={handleExport}
           disabled={disabled || busy}
-          className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold tracking-wide transition-colors disabled:opacity-50"
-          style={{ background: "var(--accent)", color: "var(--accent-fg)" }}
+          className="flex items-center gap-2 transition-colors disabled:opacity-50"
+          style={{ background: "var(--accent)", color: "var(--accent-fg)", borderRadius: 8, border: "none", padding: "9px 20px", fontSize: 13, fontWeight: 600, boxShadow: "0 2px 8px rgba(27,74,92,0.25)", cursor: disabled || busy ? "not-allowed" : "pointer" }}
           onMouseEnter={(e) => {
             if (!disabled && !busy) e.currentTarget.style.background = "var(--accent-hover)";
           }}
           onMouseLeave={(e) => { e.currentTarget.style.background = "var(--accent)"; }}
         >
-          {exporting ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
+          {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
           {exporting ? "Generating..." : "Export PDF →"}
         </button>
       </div>
 
       {error && (
-        <p className="text-xs font-mono border-l-2 pl-3 py-1"
-          style={{ color: "var(--negative)", borderColor: "var(--negative)", background: "var(--negative-bg)" }}>
+        <p style={{ fontSize: 12, fontWeight: 500, color: "var(--negative)", borderLeft: "2px solid var(--negative)", paddingLeft: 8, paddingBottom: 2, paddingTop: 2, background: "var(--negative-bg)", marginTop: 4 }}>
           {error}
         </p>
       )}

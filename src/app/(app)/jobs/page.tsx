@@ -8,7 +8,10 @@ export default async function JobsPage() {
   if (!session?.user?.id) redirect("/login");
 
   const jobs = await prisma.job.findMany({
-    where: { userId: session.user.id },
+    where: { 
+      userId: session.user.id,
+      status: { in: ["NOT_APPLIED", "CV_READY"] }
+    },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
@@ -28,6 +31,7 @@ export default async function JobsPage() {
       postedAt: true,
       applicationUrl: true,
       companyType: true,
+      isShortlisted: true,
     },
   });
 
