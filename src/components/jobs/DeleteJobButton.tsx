@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Trash2, Loader2 } from "lucide-react";
+import { Trash2, Loader2, X, Check } from "lucide-react";
 
 interface DeleteJobButtonProps {
   jobId: string;
@@ -18,7 +18,7 @@ export function DeleteJobButton({ jobId, variant = "icon", redirectTo }: DeleteJ
   const router = useRouter();
 
   async function handleDelete(e: React.MouseEvent) {
-    e.stopPropagation(); // don't bubble to card click
+    e.stopPropagation();
     if (!confirm) { setConfirm(true); return; }
 
     setDeleting(true);
@@ -39,22 +39,30 @@ export function DeleteJobButton({ jobId, variant = "icon", redirectTo }: DeleteJ
 
   if (variant === "full") {
     return confirm ? (
-      <div className="flex items-center gap-2">
-        <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>Delete this job?</span>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <button
           onClick={handleDelete}
           disabled={deleting}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono border-2 transition-colors disabled:opacity-50"
-          style={{ borderColor: "var(--negative)", color: "var(--negative)", background: "transparent" }}
+          style={{
+            display: "flex", alignItems: "center", gap: 6,
+            padding: "8px 16px", borderRadius: 8, border: "none",
+            background: "var(--negative)", color: "#FFFFFF",
+            fontSize: 13, fontWeight: 600, cursor: "pointer",
+            transition: "all 0.15s", opacity: deleting ? 0.6 : 1
+          }}
         >
-          {deleting ? <Loader2 size={11} className="animate-spin" /> : null}
-          {deleting ? "Deleting…" : "Yes, delete"}
+          {deleting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+          {deleting ? "Deleting…" : "Confirm Delete"}
         </button>
         <button
           onClick={handleCancel}
-          className="px-3 py-1.5 text-xs font-mono border-2 transition-colors"
-          style={{ borderColor: "var(--border)", color: "var(--muted)", background: "transparent" }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = "var(--surface-2)"; }}
+          style={{
+            padding: "8px 16px", borderRadius: 8, border: "1px solid var(--border)",
+            background: "transparent", color: "var(--muted)",
+            fontSize: 13, fontWeight: 500, cursor: "pointer",
+            transition: "all 0.15s"
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-2)"; }}
           onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
         >
           Cancel
@@ -63,18 +71,26 @@ export function DeleteJobButton({ jobId, variant = "icon", redirectTo }: DeleteJ
     ) : (
       <button
         onClick={handleDelete}
-        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono border-2 transition-colors"
-        style={{ borderColor: "var(--border)", color: "var(--muted)", background: "transparent" }}
+        style={{
+          width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+          padding: "10px 20px", borderRadius: 8, border: "1px solid var(--border)",
+          background: "transparent", color: "var(--muted)",
+          fontSize: 13, fontWeight: 500, cursor: "pointer",
+          transition: "all 0.15s"
+        }}
         onMouseEnter={(e) => {
           e.currentTarget.style.borderColor = "var(--negative)";
           e.currentTarget.style.color = "var(--negative)";
+          e.currentTarget.style.background = "var(--negative-bg)";
         }}
         onMouseLeave={(e) => {
           e.currentTarget.style.borderColor = "var(--border)";
           e.currentTarget.style.color = "var(--muted)";
+          e.currentTarget.style.background = "transparent";
         }}
       >
-        <Trash2 size={12} /> Delete job
+        <Trash2 size={14} />
+        Delete Job Posting
       </button>
     );
   }
@@ -82,33 +98,39 @@ export function DeleteJobButton({ jobId, variant = "icon", redirectTo }: DeleteJ
   // icon variant (card)
   return confirm ? (
     <div
-      className="flex items-center gap-1"
+      style={{ display: "flex", alignItems: "center", gap: 4 }}
       onClick={(e) => e.stopPropagation()}
     >
       <button
         onClick={handleDelete}
         disabled={deleting}
-        className="text-xs font-mono px-2 py-0.5 border transition-colors disabled:opacity-50"
-        style={{ borderColor: "var(--negative)", color: "var(--negative)", background: "transparent" }}
+        style={{
+          background: "var(--negative)", color: "#FFFFFF", border: "none",
+          borderRadius: 4, padding: "2px 6px", fontSize: 11, fontWeight: 600, cursor: "pointer"
+        }}
       >
-        {deleting ? <Loader2 size={10} className="animate-spin inline" /> : "Confirm"}
+        {deleting ? <Loader2 size={10} className="animate-spin" /> : "Delete"}
       </button>
       <button
         onClick={handleCancel}
-        className="text-xs font-mono px-2 py-0.5 border transition-colors"
-        style={{ borderColor: "var(--border)", color: "var(--muted)", background: "transparent" }}
+        style={{
+          background: "transparent", color: "var(--muted)", border: "1px solid var(--border)",
+          borderRadius: 4, padding: "2px 6px", fontSize: 11, cursor: "pointer"
+        }}
       >
-        ✕
+        <X size={10} />
       </button>
     </div>
   ) : (
     <button
       onClick={handleDelete}
-      className="p-1 transition-colors"
-      style={{ color: "var(--muted)" }}
+      style={{
+        background: "transparent", border: "none", color: "var(--muted)",
+        padding: 4, borderRadius: 6, cursor: "pointer", transition: "all 0.15s"
+      }}
       title="Delete job"
-      onMouseEnter={(e) => { e.currentTarget.style.color = "var(--negative)"; }}
-      onMouseLeave={(e) => { e.currentTarget.style.color = "var(--muted)"; }}
+      onMouseEnter={(e) => { e.currentTarget.style.background = "var(--negative-bg)"; e.currentTarget.style.color = "var(--negative)"; }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--muted)"; }}
     >
       <Trash2 size={14} />
     </button>

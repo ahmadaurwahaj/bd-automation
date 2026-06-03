@@ -93,13 +93,18 @@ export function ApplyButton({ jobId, hasTailoredCV, jobStatus }: ApplyButtonProp
         onClick={handleApply}
         disabled={isDisabled}
         title={!hasTailoredCV ? "Export your tailored CV first" : undefined}
-        className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold tracking-wide transition-colors disabled:opacity-40"
-        style={{ background: "var(--fg)", color: "var(--surface)" }}
-        onMouseEnter={(e) => { if (!isDisabled) e.currentTarget.style.background = "var(--accent)"; e.currentTarget.style.color = "var(--accent-fg)"; }}
-        onMouseLeave={(e) => { e.currentTarget.style.background = "var(--fg)"; e.currentTarget.style.color = "var(--surface)"; }}
+        style={{ 
+          width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
+          padding: "12px 20px", borderRadius: 8, border: "none", cursor: isDisabled ? "not-allowed" : "pointer",
+          background: "var(--cta)", color: "var(--cta-fg)", fontSize: 14, fontWeight: 600,
+          boxShadow: "0 2px 8px rgba(191,91,39,0.28)", transition: "all 0.15s",
+          opacity: isDisabled ? 0.5 : 1
+        }}
+        onMouseEnter={(e) => { if (!isDisabled) e.currentTarget.style.background = "var(--cta-hover)"; }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = "var(--cta)"; }}
       >
-        {state === "preparing" ? <Loader2 size={14} className="animate-spin" /> : <Bot size={14} />}
-        {state === "preparing" ? "Preparing..." : "Auto-Apply →"}
+        {state === "preparing" ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />}
+        {state === "preparing" ? "Preparing..." : "Auto-Apply Role →"}
       </button>
       {!hasTailoredCV && (
         <p className="text-xs font-mono" style={{ color: "var(--muted)" }}>
