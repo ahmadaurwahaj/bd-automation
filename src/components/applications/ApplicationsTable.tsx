@@ -28,6 +28,8 @@ type JobData = {
   salaryMin: number | null;
   salaryMax: number | null;
   salaryCurrency: string | null;
+  salaryPeriod: string | null;
+  description: string;
   status: string;
   appliedAt: Date | null;
   updatedAt: Date;
@@ -205,12 +207,28 @@ export function ApplicationsTable({ jobs }: { jobs: JobData[] }) {
     return `Status updated to ${action} ${time}`;
   };
 
-  const formatSalary = (min: number | null, max: number | null, currency: string | null) => {
+  const salaryPeriodSuffix = (period: string | null) => {
+    if (period === "monthly") return " / mo";
+    if (period === "hourly") return " / hr";
+    if (period === "annual") return " / yr";
+    return "";
+  };
+
+  const inferSalaryPeriod = (period: string | null, description: string) => {
+    if (period) return period;
+    if (/(?:\/\s*(?:month|monat|mo\.?|mth)|\b(?:pro|per)?\s*(?:monat|monate|monatsgehalt|monatlich|monthly|mtl\.?|month)\b)/i.test(description)) return "monthly";
+    if (/(?:\/\s*(?:hour|hr|h|stunde)|\b(?:hour|hourly|stunde|stündlich)\b)/i.test(description)) return "hourly";
+    if (/\b(?:jährlich|year|yearly|annual|annually|jahresgehalt)\b/i.test(description)) return "annual";
+    return null;
+  };
+
+  const formatSalary = (min: number | null, max: number | null, currency: string | null, period: string | null, description: string) => {
     if (!min && !max) return null;
     const c = currency || "EUR";
     const f = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: c, maximumFractionDigits: 0 }).format(n);
-    if (min && max) return `${f(min)} – ${f(max)}`;
-    return min ? `${f(min)}+` : `Up to ${f(max!)}`;
+    const suffix = salaryPeriodSuffix(inferSalaryPeriod(period, description));
+    if (min && max) return `${f(min)} – ${f(max)}${suffix}`;
+    return min ? `${f(min)}+${suffix}` : `Up to ${f(max!)}${suffix}`;
   };
 
   return (
@@ -268,7 +286,7 @@ export function ApplicationsTable({ jobs }: { jobs: JobData[] }) {
                 </tr>
               ) : (
                 filteredJobs.map((job) => {
-                  const salary = formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency);
+                  const salary = formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod, job.description);
                   const location = job.remotePolicy === "remote" ? "Remote" : job.location || "On-site";
 
                   return (

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ApplyButton } from "@/components/apply/ApplyButton";
 import { JobSidebarActions } from "@/components/jobs/JobSidebarActions";
 import { BackButton } from "@/components/shared/BackButton";
+import { MatchRing } from "@/components/shared/MatchRing";
 import { ArrowLeft, MapPin, Globe2, Zap, CheckCircle2, Calendar, AlertTriangle } from "lucide-react";
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -25,6 +26,27 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   const tailoredCV = job.cvs[0] ?? null;
   const hasTailoredCV = !!tailoredCV;
   const isApplied = ["APPLIED", "INTERVIEW", "OFFER", "REJECTED", "WITHDRAWN"].includes(job.status);
+  const matchLabel =
+    job.matchScore == null ? "Not Yet" :
+    job.matchScore >= 85 ? "Excellent" :
+    job.matchScore >= 70 ? "Strong" :
+    job.matchScore >= 55 ? "Good" :
+    job.matchScore >= 40 ? "Partial" :
+    "Low";
+  const inferredSalaryPeriod =
+    job.salaryPeriod ??
+    (/(?:\/\s*(?:month|monat|mo\.?|mth)|\b(?:pro|per)?\s*(?:monat|monate|monatsgehalt|monatlich|monthly|mtl\.?|month)\b)/i.test(job.description)
+      ? "monthly"
+      : /(?:\/\s*(?:hour|hr|h|stunde)|\b(?:hour|hourly|stunde|stündlich)\b)/i.test(job.description)
+        ? "hourly"
+        : /\b(?:jährlich|year|yearly|annual|annually|jahresgehalt)\b/i.test(job.description)
+          ? "annual"
+          : null);
+  const salaryPeriodLabel =
+    inferredSalaryPeriod === "monthly" ? "Monthly" :
+    inferredSalaryPeriod === "hourly" ? "Hourly" :
+    inferredSalaryPeriod === "annual" ? "Annual" :
+    null;
 
   return (
     <div className="p-8 lg:p-12 max-w-7xl mx-auto space-y-12">
@@ -71,12 +93,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           display: "flex", alignItems: "center", gap: 32
         }}>
           <div style={{ width: 100, height: 100, flexShrink: 0 }}>
-            <MatchRing score={job.matchScore || 0} size={100} strokeWidth={8} />
+            <MatchRing pct={job.matchScore || 0} size={100} strokeWidth={8} />
           </div>
           <div>
             <p style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Match Index</p>
             <p style={{ fontFamily: "var(--font-cormorant)", fontSize: 32, fontStyle: "italic", color: "var(--fg)", lineHeight: 1.1 }}>
-              Excellent <span style={{ fontStyle: "normal", fontWeight: 600 }}>Fit</span>
+              {matchLabel} <span style={{ fontStyle: "normal", fontWeight: 600 }}>Fit</span>
             </p>
             <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>Based on your skills and experience</p>
           </div>
@@ -94,7 +116,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             {job.salaryMax ? `${(job.salaryMax / 1000).toFixed(0)}k` : ""}
             {!job.salaryMin && !job.salaryMax ? "TBD" : ""}
           </p>
-          <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 8 }}>{job.salaryCurrency} • Annual</p>
+          <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 8 }}>
+            {job.salaryCurrency}{salaryPeriodLabel ? ` • ${salaryPeriodLabel}` : ""}
+          </p>
         </div>
 
         {/* Workplace Details */}

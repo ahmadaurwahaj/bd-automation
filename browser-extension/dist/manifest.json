@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "JobOS",
+  "description": "Save the current job listing to JobOS.",
+  "version": "0.1.0",
+  "action": {
+    "default_title": "Save to JobOS",
+    "default_popup": "src/popup/popup.html"
+  },
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": [
+    "http://localhost:3000/*",
+    "https://localhost:3000/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content/extractCurrentJob.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -22,6 +22,7 @@ export default async function JobsPage() {
       salaryMin: true,
       salaryMax: true,
       salaryCurrency: true,
+      salaryPeriod: true,
       description: true,
       matchScore: true,
       matchReasons: true,

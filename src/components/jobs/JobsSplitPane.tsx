@@ -60,6 +60,7 @@ export interface JobItem {
   salaryMin: number | null;
   salaryMax: number | null;
   salaryCurrency: string | null;
+  salaryPeriod: string | null;
   description: string;
   matchScore: number | null;
   matchReasons: string[];
@@ -79,13 +80,29 @@ function matchColor(pct: number) {
   return MUT;
 }
 
-function formatSalary(min: number | null, max: number | null, currency: string | null) {
+function salaryPeriodSuffix(period: string | null) {
+  if (period === "monthly") return "/mo";
+  if (period === "hourly") return "/hr";
+  if (period === "annual") return "/yr";
+  return "";
+}
+
+function inferSalaryPeriod(period: string | null, description: string) {
+  if (period) return period;
+  if (/(?:\/\s*(?:month|monat|mo\.?|mth)|\b(?:pro|per)?\s*(?:monat|monate|monatsgehalt|monatlich|monthly|mtl\.?|month)\b)/i.test(description)) return "monthly";
+  if (/(?:\/\s*(?:hour|hr|h|stunde)|\b(?:hour|hourly|stunde|stündlich)\b)/i.test(description)) return "hourly";
+  if (/\b(?:jährlich|year|yearly|annual|annually|jahresgehalt)\b/i.test(description)) return "annual";
+  return null;
+}
+
+function formatSalary(min: number | null, max: number | null, currency: string | null, period: string | null, description: string) {
   if (!min && !max) return null;
   const sym = currency === "USD" ? "$" : currency === "GBP" ? "£" : "€";
   const fmt = (n: number) => n >= 1000 ? `${sym}${Math.round(n / 1000)}k` : `${sym}${n}`;
-  if (min && max) return `${fmt(min)}–${fmt(max)}`;
-  if (min) return `${fmt(min)}+`;
-  return fmt(max!);
+  const suffix = salaryPeriodSuffix(inferSalaryPeriod(period, description));
+  if (min && max) return `${fmt(min)}–${fmt(max)}${suffix}`;
+  if (min) return `${fmt(min)}+${suffix}`;
+  return `${fmt(max!)}${suffix}`;
 }
 
 function timeAgo(date: Date | null) {
@@ -241,7 +258,7 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
             const active = sel?.id === job.id;
             const mc = matchColor(job.matchScore ?? 0);
             const hot = (job.matchScore ?? 0) >= 90;
-            const salary = formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency);
+            const salary = formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod, job.description);
             const location = job.remotePolicy === "remote" ? "Remote" : job.location ?? "—";
             const posted = timeAgo(job.postedAt);
 
@@ -319,8 +336,8 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
                         <IcPin /> {sel.remotePolicy === "remote" ? "Remote" : sel.location}
                       </span>
                     )}
-                    {formatSalary(sel.salaryMin, sel.salaryMax, sel.salaryCurrency) && (
-                      <span>{formatSalary(sel.salaryMin, sel.salaryMax, sel.salaryCurrency)}</span>
+                    {formatSalary(sel.salaryMin, sel.salaryMax, sel.salaryCurrency, sel.salaryPeriod, sel.description) && (
+                      <span>{formatSalary(sel.salaryMin, sel.salaryMax, sel.salaryCurrency, sel.salaryPeriod, sel.description)}</span>
                     )}
                     {sel.postedAt && (
                       <span style={{ display: "flex", alignItems: "center", gap: 3 }}>

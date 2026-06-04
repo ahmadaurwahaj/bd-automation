@@ -183,6 +183,8 @@ model Job {
   salaryMin         Int?
   salaryMax         Int?
   salaryCurrency    String?     @default("EUR")
+  salaryPeriod      String?     // annual, monthly, hourly
+  employmentType    String?
   description       String      @db.Text
   applicationUrl    String
 
@@ -190,6 +192,7 @@ model Job {
   source            String      // stepstone, xing, greenhouse, lever, workday, manual, other
   externalId        String?     // ID from source platform
   postedAt          DateTime?   // When the job was originally posted
+  scrapedAt         DateTime?   // When the browser extension scraped the page
 
   // Match data
   matchScore        Int?        // 0-100

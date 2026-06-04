@@ -24,6 +24,8 @@ export default async function ApplicationsPage() {
       salaryMin: true,
       salaryMax: true,
       salaryCurrency: true,
+      salaryPeriod: true,
+      description: true,
       matchScore: true,
       status: true,
       appliedAt: true,

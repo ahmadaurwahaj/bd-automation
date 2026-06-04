@@ -44,12 +44,20 @@ const CURRENCY_SYMBOL: Record<string, string> = {
   EUR: "€", USD: "$", GBP: "£", CHF: "CHF ", SEK: "kr", DKK: "kr",
 };
 
-function formatSalary(min: number | null, max: number | null, currency: string | null) {
+function salaryPeriodSuffix(period: string | null) {
+  if (period === "monthly") return " / mo";
+  if (period === "hourly") return " / hr";
+  if (period === "annual") return " / yr";
+  return "";
+}
+
+function formatSalary(min: number | null, max: number | null, currency: string | null, period: string | null) {
   const sym = CURRENCY_SYMBOL[currency ?? "EUR"] ?? (currency + " ");
   const fmt = (n: number) => sym + n.toLocaleString("en-US");
-  if (min && max) return `${fmt(min)} – ${fmt(max)}`;
-  if (min) return `from ${fmt(min)}`;
-  if (max) return `up to ${fmt(max)}`;
+  const suffix = salaryPeriodSuffix(period);
+  if (min && max) return `${fmt(min)} – ${fmt(max)}${suffix}`;
+  if (min) return `from ${fmt(min)}${suffix}`;
+  if (max) return `up to ${fmt(max)}${suffix}`;
   return null;
 }
 
@@ -67,6 +75,7 @@ export interface JobCardProps {
   salaryMin: number | null;
   salaryMax: number | null;
   salaryCurrency: string | null;
+  salaryPeriod: string | null;
   matchScore: number | null;
   matchReasons: string[];
   gaps: string[];
@@ -79,14 +88,14 @@ export interface JobCardProps {
 
 export function JobCard({
   id, title, company, companyType, location, remotePolicy,
-  salaryMin, salaryMax, salaryCurrency, matchScore, matchReasons,
+  salaryMin, salaryMax, salaryCurrency, salaryPeriod, matchScore, matchReasons,
   gaps, status, source, postedAt, applicationUrl, hasTailoredCV,
 }: JobCardProps) {
   const router = useRouter();
   const statusColor = STATUS_COLOR[status] ?? "var(--muted)";
   const statusBg = STATUS_BG[status] ?? "rgba(24,20,14,0.05)";
   const statusLabel = STATUS_LABEL[status] ?? status;
-  const salary = formatSalary(salaryMin, salaryMax, salaryCurrency);
+  const salary = formatSalary(salaryMin, salaryMax, salaryCurrency, salaryPeriod);
 
   const tags: { label: string; color: string; bg: string }[] = [];
   if (remotePolicy) tags.push({ label: capitalize(remotePolicy), color: "var(--accent)", bg: "var(--accent-light)" });
