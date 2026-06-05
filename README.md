@@ -23,6 +23,9 @@ AUTH_SECRET="replace-with-a-random-secret"
 API_KEY_ENCRYPTION_SECRET="replace-with-32-byte-secret"
 DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/DATABASE"
 STAGEHAND_ENABLED="false"
+AI_JOB_EXTRACT_ENABLED="true"
+GEMINI_API_KEY="replace-with-gemini-key"
+GEMINI_JOB_EXTRACT_MODEL="gemini-3.1-flash-lite"
 ```
 
 3. Start PostgreSQL and make sure the database in `DATABASE_URL` exists.

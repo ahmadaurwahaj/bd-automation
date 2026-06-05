@@ -3,14 +3,18 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { JobsSplitPane } from "@/components/jobs/JobsSplitPane";
 
-export default async function JobsPage() {
+export default async function JobsPage({ searchParams }: { searchParams: Promise<{ jobId?: string }> }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
+  const { jobId } = await searchParams;
 
   const jobs = await prisma.job.findMany({
-    where: { 
+    where: {
       userId: session.user.id,
-      status: { in: ["NOT_APPLIED", "CV_READY"] }
+      OR: [
+        { status: { in: ["NOT_APPLIED", "CV_READY"] } },
+        ...(jobId ? [{ id: jobId }] : []),
+      ],
     },
     orderBy: { createdAt: "desc" },
     select: {
@@ -38,7 +42,7 @@ export default async function JobsPage() {
 
   return (
     <div style={{ display: "flex", flex: 1, overflow: "hidden", height: "100%" }}>
-      <JobsSplitPane jobs={jobs} />
+      <JobsSplitPane jobs={jobs} selectedJobId={jobId ?? null} />
     </div>
   );
 }

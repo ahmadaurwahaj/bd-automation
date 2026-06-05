@@ -16,20 +16,3 @@ export interface ExtractedJob {
   source: string;
   scrapedAt: string;
 }
-
-export interface ExtractionSuccess {
-  ok: true;
-  job: ExtractedJob;
-}
-
-export interface ExtractionFailure {
-  ok: false;
-  reason: "not-job-page" | "unsupported-page" | "error";
-  message: string;
-}
-
-export type ExtractionResult = ExtractionSuccess | ExtractionFailure;
-
-export interface ExtractJobMessage {
-  type: "JOBOS_EXTRACT_JOB";
-}

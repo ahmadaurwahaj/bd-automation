@@ -1,4 +1,5 @@
 import type { ExtractedJob } from "../content/types";
+import type { PageSnapshot } from "../content/snapshot/pageSnapshot";
 
 const JOBOS_BASE_URL = import.meta.env.VITE_JOBOS_BASE_URL ?? "http://localhost:3000";
 
@@ -31,6 +32,14 @@ export type SyncResponse =
 export type ExistingJobResponse =
   | Extract<SyncResponse, { status: "duplicate" }>
   | { status: "not_found" };
+
+export interface AiExtractionResponse {
+  status: "extracted";
+  extractor: "ai";
+  job: ExtractedJob;
+  confidence: number | null;
+  warnings: string[];
+}
 
 export function jobosUrl(path: string) {
   return new URL(path, JOBOS_BASE_URL).toString();
@@ -84,4 +93,26 @@ export async function syncJob(job: ExtractedJob): Promise<SyncResponse> {
   }
 
   return body as SyncResponse;
+}
+
+export async function extractJobWithAi(snapshot: PageSnapshot): Promise<AiExtractionResponse> {
+  const response = await fetch(jobosUrl("/api/extension/extract-job"), {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ snapshot }),
+  });
+
+  const body = await response.json().catch(() => ({}));
+
+  if (response.status === 401) {
+    throw new Error("Log in to JobOS to start saving jobs");
+  }
+
+  if (!response.ok) {
+    const message = typeof body.error === "string" ? body.error : "Could not extract this job with AI";
+    throw new Error(message);
+  }
+
+  return body as AiExtractionResponse;
 }

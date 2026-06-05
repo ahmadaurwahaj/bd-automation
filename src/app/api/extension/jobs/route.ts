@@ -8,6 +8,40 @@ export async function OPTIONS(request: Request) {
   return extensionOptions(request);
 }
 
+function isUniqueConstraintError(error: unknown) {
+  return typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "P2002";
+}
+
+async function findExistingJob(userId: string, applicationUrl: string) {
+  return prisma.job.findUnique({
+    where: {
+      userId_applicationUrl: {
+        userId,
+        applicationUrl,
+      },
+    },
+    select: {
+      id: true,
+      title: true,
+      company: true,
+      matchScore: true,
+    },
+  });
+}
+
+function duplicateResponse(request: Request, existing: NonNullable<Awaited<ReturnType<typeof findExistingJob>>>) {
+  return extensionJson(request, {
+    status: "duplicate",
+    job: {
+      ...existing,
+      viewUrl: `/jobs?jobId=${existing.id}`,
+    },
+  });
+}
+
 export async function GET(request: Request) {
   const session = await auth();
   if (!session?.user?.id) {
@@ -28,32 +62,13 @@ export async function GET(request: Request) {
     return extensionJson(request, { error: "applicationUrl must be a valid URL" }, { status: 400 });
   }
 
-  const existing = await prisma.job.findUnique({
-    where: {
-      userId_applicationUrl: {
-        userId: session.user.id,
-        applicationUrl: normalizedUrl,
-      },
-    },
-    select: {
-      id: true,
-      title: true,
-      company: true,
-      matchScore: true,
-    },
-  });
+  const existing = await findExistingJob(session.user.id, normalizedUrl);
 
   if (!existing) {
     return extensionJson(request, { status: "not_found" });
   }
 
-  return extensionJson(request, {
-    status: "duplicate",
-    job: {
-      ...existing,
-      viewUrl: `/jobs/${existing.id}`,
-    },
-  });
+  return duplicateResponse(request, existing);
 }
 
 export async function POST(request: Request) {
@@ -71,29 +86,10 @@ export async function POST(request: Request) {
   const userId = session.user.id;
   const job = validated.job;
 
-  const existing = await prisma.job.findUnique({
-    where: {
-      userId_applicationUrl: {
-        userId,
-        applicationUrl: job.applicationUrl,
-      },
-    },
-    select: {
-      id: true,
-      title: true,
-      company: true,
-      matchScore: true,
-    },
-  });
+  const existing = await findExistingJob(userId, job.applicationUrl);
 
   if (existing) {
-    return extensionJson(request, {
-      status: "duplicate",
-      job: {
-        ...existing,
-        viewUrl: `/jobs/${existing.id}`,
-      },
-    });
+    return duplicateResponse(request, existing);
   }
 
   let scoringWarning: string | null = null;
@@ -109,44 +105,63 @@ export async function POST(request: Request) {
     scoringWarning = error instanceof Error ? error.message : "Scoring failed";
   }
 
-  const created = await prisma.job.create({
-    data: {
-      userId,
-      title: job.title,
-      company: job.company,
-      applicationUrl: job.applicationUrl,
-      description: job.description,
-      location: job.location,
-      remotePolicy: job.remotePolicy,
-      salaryMin: job.salaryMin,
-      salaryMax: job.salaryMax,
-      salaryCurrency: job.salaryCurrency || "EUR",
-      salaryPeriod: job.salaryPeriod,
-      employmentType: job.employmentType,
-      companyType: "other",
-      source: job.source,
-      postedAt: parseOptionalDate(job.postedAt),
-      scrapedAt: parseOptionalDate(job.scrapedAt),
-      matchScore: score.matchScore,
-      matchReasons: score.matchReasons,
-      gaps: score.gaps,
-    },
-    select: {
-      id: true,
-      title: true,
-      company: true,
-      applicationUrl: true,
-      matchScore: true,
-      matchReasons: true,
-      gaps: true,
-    },
-  });
+  let created: {
+    id: string;
+    title: string;
+    company: string;
+    applicationUrl: string;
+    matchScore: number | null;
+    matchReasons: string[];
+    gaps: string[];
+  };
+
+  try {
+    created = await prisma.job.create({
+      data: {
+        userId,
+        title: job.title,
+        company: job.company,
+        applicationUrl: job.applicationUrl,
+        description: job.description,
+        location: job.location,
+        remotePolicy: job.remotePolicy,
+        salaryMin: job.salaryMin,
+        salaryMax: job.salaryMax,
+        salaryCurrency: job.salaryCurrency || "EUR",
+        salaryPeriod: job.salaryPeriod,
+        employmentType: job.employmentType,
+        companyType: "other",
+        source: job.source,
+        postedAt: parseOptionalDate(job.postedAt),
+        scrapedAt: parseOptionalDate(job.scrapedAt),
+        matchScore: score.matchScore,
+        matchReasons: score.matchReasons,
+        gaps: score.gaps,
+      },
+      select: {
+        id: true,
+        title: true,
+        company: true,
+        applicationUrl: true,
+        matchScore: true,
+        matchReasons: true,
+        gaps: true,
+      },
+    });
+  } catch (error) {
+    if (!isUniqueConstraintError(error)) throw error;
+
+    const duplicate = await findExistingJob(userId, job.applicationUrl);
+    if (duplicate) return duplicateResponse(request, duplicate);
+
+    throw error;
+  }
 
   return extensionJson(request, {
     status: "created",
     job: {
       ...created,
-      viewUrl: `/jobs/${created.id}`,
+      viewUrl: `/jobs?jobId=${created.id}`,
     },
     ...(scoringWarning ? { warning: scoringWarning } : {}),
   }, { status: 201 });

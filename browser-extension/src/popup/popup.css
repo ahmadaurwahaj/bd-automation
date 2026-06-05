@@ -36,15 +36,10 @@ body {
   margin-bottom: 14px;
 }
 
-.logo {
-  display: grid;
+.brand-logo {
+  flex-shrink: 0;
   width: 34px;
   height: 34px;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
-  font-weight: 700;
 }
 
 h1,
@@ -54,7 +49,11 @@ p {
 }
 
 h1 {
-  font-size: 16px;
+  color: var(--fg);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1;
 }
 
 h2 {
@@ -84,6 +83,29 @@ h2 {
   align-items: center;
 }
 
+.ai-loading-panel {
+  position: relative;
+  overflow: hidden;
+  grid-template-columns: 84px 1fr;
+  align-items: center;
+  min-height: 132px;
+  border-color: rgba(27, 74, 92, 0.18);
+  background:
+    linear-gradient(90deg, rgba(27, 74, 92, 0.04) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(27, 74, 92, 0.04) 1px, transparent 1px),
+    var(--surface);
+  background-size: 12px 12px, 12px 12px, auto;
+}
+
+.ai-loading-panel::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(90deg, transparent, rgba(191, 91, 39, 0.08), transparent);
+  animation: pixelSweep 2.2s steps(9, end) infinite;
+}
+
 .spinner {
   width: 16px;
   height: 16px;
@@ -96,6 +118,232 @@ h2 {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+.pixel-stage {
+  position: relative;
+  width: 72px;
+  height: 76px;
+  image-rendering: pixelated;
+}
+
+.pixel-card {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 56px;
+  height: 60px;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  box-shadow:
+    4px 4px 0 rgba(27, 74, 92, 0.14),
+    inset 0 0 0 2px rgba(27, 74, 92, 0.06);
+  animation: pixelCardPulse 1.6s steps(2, end) infinite;
+}
+
+.pixel-card::before {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 9px;
+  height: 9px;
+  content: "";
+  background: var(--cta);
+  box-shadow:
+    12px 0 0 rgba(191, 91, 39, 0.72),
+    24px 0 0 rgba(191, 91, 39, 0.44);
+}
+
+.pixel-card-title,
+.pixel-card-line,
+.pixel-card-chip {
+  position: absolute;
+  left: 6px;
+  height: 4px;
+  background: var(--accent);
+}
+
+.pixel-card-title {
+  top: 20px;
+  width: 36px;
+}
+
+.pixel-card-line-a {
+  top: 30px;
+  width: 44px;
+  opacity: 0.72;
+}
+
+.pixel-card-line-b {
+  top: 39px;
+  width: 30px;
+  opacity: 0.48;
+}
+
+.pixel-card-chip {
+  bottom: 7px;
+  width: 15px;
+  height: 6px;
+  background: rgba(191, 91, 39, 0.86);
+}
+
+.pixel-card-chip-alt {
+  left: 25px;
+  width: 21px;
+  background: rgba(27, 74, 92, 0.74);
+}
+
+.pixel-scan {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 5px;
+  background: var(--cta);
+  box-shadow:
+    0 0 0 2px rgba(191, 91, 39, 0.18),
+    0 10px 0 rgba(191, 91, 39, 0.08);
+  animation: pixelScan 1.5s steps(7, end) infinite;
+}
+
+.pixel-dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background: var(--accent);
+  opacity: 0;
+  animation: pixelDot 1.5s steps(3, end) infinite;
+}
+
+.pixel-dot-a {
+  top: 1px;
+  right: 10px;
+}
+
+.pixel-dot-b {
+  top: 18px;
+  right: 2px;
+  animation-delay: 0.25s;
+}
+
+.pixel-dot-c {
+  bottom: 5px;
+  left: 0;
+  animation-delay: 0.5s;
+}
+
+.ai-loading-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ai-loading-title {
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.phrase-rail {
+  position: relative;
+  height: 34px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.phrase-rail span {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: phraseCycle 10s steps(1, end) infinite;
+}
+
+.phrase-rail span:nth-child(2) {
+  animation-delay: 2s;
+}
+
+.phrase-rail span:nth-child(3) {
+  animation-delay: 4s;
+}
+
+.phrase-rail span:nth-child(4) {
+  animation-delay: 6s;
+}
+
+.phrase-rail span:nth-child(5) {
+  animation-delay: 8s;
+}
+
+@keyframes pixelCardPulse {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+
+  50% {
+    transform: translate(1px, -1px);
+  }
+}
+
+@keyframes pixelScan {
+  0% {
+    top: 8px;
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  82% {
+    top: 65px;
+    opacity: 1;
+  }
+
+  100% {
+    top: 65px;
+    opacity: 0;
+  }
+}
+
+@keyframes pixelDot {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+
+  35%,
+  70% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes pixelSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes phraseCycle {
+  0%,
+  19% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  20%,
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
   }
 }
 
@@ -120,6 +368,7 @@ h2 {
 
 .description {
   line-height: 1.45;
+  white-space: pre-line;
 }
 
 .button,
@@ -147,6 +396,31 @@ h2 {
   border: 1px solid var(--accent);
   color: var(--accent);
   background: var(--accent-light);
+}
+
+.preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.icon-button {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid rgba(27, 74, 92, 0.16);
+  border-radius: 8px;
+  background: var(--accent-light);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  border-color: rgba(27, 74, 92, 0.32);
+  background: #dfeef3;
 }
 
 .error {

@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MatchRing } from "@/components/shared/MatchRing";
 import { JobImportPanel } from "@/components/jobs/JobImportPanel";
-import { FileText, Search, Star, Trash2 } from "lucide-react";
+import { FileText, Star, Trash2 } from "lucide-react";
 
 /* ── Tokens ── */
 const BG     = "#F4F0E8";
@@ -123,7 +123,7 @@ function buildAiText(job: JobItem) {
   }
   const strengths = job.matchReasons.slice(0, 2).join(" and ");
   const gap = job.gaps[0];
-  let text = match >= 90
+  const text = match >= 90
     ? `Your profile is an exceptional match. ${strengths ? `Your ${strengths} align directly with what this team needs.` : ""} Apply promptly — top roles fill fast.`
     : match >= 80
     ? `Strong match. ${strengths ? `Your ${strengths} are key differentiators.` : ""} ${gap ? `Highlight your ${gap} in the application to stand out.` : ""}`
@@ -135,27 +135,10 @@ const FILTERS = ["All Roles", "Remote Only", "High Match (90%+)", "Full-time"] a
 
 const BROWSE_STATUSES = new Set(["NOT_APPLIED", "CV_READY"]);
 
-const STATUS_LABEL: Record<string, string> = {
-  APPLIED: "Applied",
-  INTERVIEW: "Interview",
-  OFFER: "Offer",
-  REJECTED: "Rejected",
-  WITHDRAWN: "Withdrawn",
-  CV_READY: "CV Ready",
-};
-
-const STATUS_COLOR: Record<string, { bg: string; color: string }> = {
-  APPLIED:   { bg: "#EEFBF3", color: "#2A7A4A" },
-  INTERVIEW: { bg: "#EBF3F6", color: "#1B4A5C" },
-  OFFER:     { bg: "#EEFBF3", color: "#2A7A4A" },
-  REJECTED:  { bg: "#FFF0EF", color: "#C0392B" },
-  WITHDRAWN: { bg: "rgba(24,20,14,0.06)", color: "#8A7D6B" },
-};
-
 /* ── Main Component ── */
-export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
+export function JobsSplitPane({ jobs, selectedJobId }: { jobs: JobItem[]; selectedJobId: string | null }) {
   const router = useRouter();
-  const [sel, setSel] = useState<JobItem | null>(jobs[0] ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(selectedJobId ?? jobs[0]?.id ?? null);
   const [filter, setFilter] = useState<string>("All Roles");
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<"browse" | "starred">("browse");
@@ -173,11 +156,18 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
     return true;
   });
 
-  useEffect(() => {
-    if (!sel || !shown.some((j) => j.id === sel.id)) {
-      setSel(shown[0] ?? null);
-    }
-  }, [shown, sel]);
+  const resolvedSelectedId = selectedJobId ?? selectedId;
+  const selectedExists = resolvedSelectedId ? jobs.some((job) => job.id === resolvedSelectedId) : false;
+  const selectedIsVisible = resolvedSelectedId ? shown.some((job) => job.id === resolvedSelectedId) : false;
+  const effectiveSelectedId = resolvedSelectedId && selectedExists && (selectedJobId || selectedIsVisible)
+    ? resolvedSelectedId
+    : shown[0]?.id ?? null;
+  const sel = effectiveSelectedId ? jobs.find((job) => job.id === effectiveSelectedId) ?? null : null;
+
+  const selectJob = (job: JobItem) => {
+    setSelectedId(job.id);
+    router.replace(`/jobs?jobId=${job.id}`, { scroll: false });
+  };
 
   return (
     <div style={{ display: "flex", flex: 1, height: "100%", overflow: "hidden" }}>
@@ -265,7 +255,7 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
             return (
               <div
                 key={job.id}
-                onClick={() => setSel(job)}
+                onClick={() => selectJob(job)}
                 style={{
                   padding: "15px 16px", borderRadius: 10, marginBottom: 6, cursor: "pointer",
                   background: active ? TEAL_L : CARD,
@@ -357,7 +347,8 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
                       if (!confirm(`Are you sure you're not interested in ${sel.company}? This will delete the job.`)) return;
                       try {
                         await fetch(`/api/jobs/${sel.id}`, { method: "DELETE" });
-                        setSel(null);
+                        setSelectedId(null);
+                        router.replace("/jobs", { scroll: false });
                         router.refresh();
                       } catch (e) {
                         console.error("Failed to delete job", e);
@@ -383,7 +374,6 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ isShortlisted: !sel.isShortlisted }),
                       });
-                      setSel({ ...sel, isShortlisted: !sel.isShortlisted });
                       router.refresh();
                     } catch (e) {
                       console.error("Failed to star job", e);
@@ -469,35 +459,35 @@ export function JobsSplitPane({ jobs }: { jobs: JobItem[] }) {
             </div>
           </div>
 
-          {/* Description + Requirements */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
-            <div style={{ background: CARD, borderRadius: 12, padding: "22px 24px", border: `1px solid ${BDR}`, boxShadow: SHADOW_S }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: MUT, marginBottom: 12, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                About the Role
-              </div>
-              <p style={{ fontSize: 13.5, color: MUT, lineHeight: 1.75 }}>
-                {sel.description.length > 500 ? sel.description.slice(0, 500) + "…" : sel.description}
-              </p>
+          {/* Description */}
+          <div style={{ background: CARD, borderRadius: 12, padding: "24px 28px", border: `1px solid ${BDR}`, boxShadow: SHADOW_S, marginBottom: 16 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: MUT, marginBottom: 14, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+              About the Role
             </div>
-            <div style={{ background: CARD, borderRadius: 12, padding: "22px 24px", border: `1px solid ${BDR}`, boxShadow: SHADOW_S }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: MUT, marginBottom: 14, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                Gaps to Address
-              </div>
-              {sel.gaps.length > 0 ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  {sel.gaps.map((gap) => (
-                    <div key={gap} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13.5, color: MUT }}>
-                      <div style={{ width: 18, height: 18, borderRadius: 5, flexShrink: 0, marginTop: 2, background: TEAL_L, display: "flex", alignItems: "center", justifyContent: "center", color: TEAL }}>
-                        <IcCheck />
-                      </div>
-                      <span style={{ lineHeight: 1.5 }}>{gap}</span>
+            <div style={{ fontSize: 14, color: MUT, lineHeight: 1.78, whiteSpace: "pre-line" }}>
+              {sel.description}
+            </div>
+          </div>
+
+          {/* Gaps */}
+          <div style={{ background: CARD, borderRadius: 12, padding: "22px 24px", border: `1px solid ${BDR}`, boxShadow: SHADOW_S, marginBottom: 16 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: MUT, marginBottom: 14, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+              Gaps to Address
+            </div>
+            {sel.gaps.length > 0 ? (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 10 }}>
+                {sel.gaps.map((gap) => (
+                  <div key={gap} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13.5, color: MUT }}>
+                    <div style={{ width: 18, height: 18, borderRadius: 5, flexShrink: 0, marginTop: 2, background: TEAL_L, display: "flex", alignItems: "center", justifyContent: "center", color: TEAL }}>
+                      <IcCheck />
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p style={{ fontSize: 13.5, color: MUT }}>No significant gaps identified.</p>
-              )}
-            </div>
+                    <span style={{ lineHeight: 1.5 }}>{gap}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p style={{ fontSize: 13.5, color: MUT }}>No significant gaps identified.</p>
+            )}
           </div>
 
           {/* Match Breakdown */}
