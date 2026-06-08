@@ -65,12 +65,28 @@ export interface JobItem {
   matchScore: number | null;
   matchReasons: string[];
   gaps: string[];
+  matchBreakdown: unknown;
+  matchConfidence: number | null;
+  matchWarnings: string[];
+  matchScoringVersion: string | null;
   status: string;
   source: string;
   postedAt: Date | null;
   applicationUrl: string;
   companyType: string | null;
   isShortlisted?: boolean;
+}
+
+interface JobMatchBreakdown {
+  skills: number | null;
+  role: number | null;
+  seniority: number | null;
+  experience: number | null;
+  location: number | null;
+  language: number | null;
+  employment: number | null;
+  salary: number | null;
+  hardBlockerPenalty: number;
 }
 
 /* ── Helpers ── */
@@ -116,19 +132,85 @@ function timeAgo(date: Date | null) {
   return `${Math.floor(d / 7)}w ago`;
 }
 
+function trimTerminalPunctuation(value: string) {
+  return value.trim().replace(/[.!?]+$/g, "");
+}
+
+function toSentence(value: string) {
+  const text = trimTerminalPunctuation(value);
+  return text ? `${text}.` : "";
+}
+
+function formatInlineList(values: string[]) {
+  if (values.length <= 1) return values[0] ?? "";
+  if (values.length === 2) return `${values[0]} and ${values[1]}`;
+  return `${values.slice(0, -1).join(", ")}, and ${values[values.length - 1]}`;
+}
+
+function formatMatchReason(reason: string) {
+  const text = trimTerminalPunctuation(reason);
+  const skillsPrefix = "Matches key skills:";
+
+  if (text.startsWith(skillsPrefix)) {
+    const skills = text
+      .slice(skillsPrefix.length)
+      .split(",")
+      .map((skill) => skill.trim())
+      .filter(Boolean);
+
+    return skills.length > 0 ? `Key skills match: ${formatInlineList(skills)}` : "Key skills match";
+  }
+
+  return text;
+}
+
 function buildAiText(job: JobItem) {
   const match = job.matchScore ?? 0;
+  const roleMismatch = job.gaps.find((gap) => gap.toLowerCase().startsWith("role mismatch:"));
   if (job.matchReasons.length === 0 && job.gaps.length === 0) {
     return `Your profile matches this role at ${match}%. Review the requirements and tailor your application accordingly.`;
   }
-  const strengths = job.matchReasons.slice(0, 2).join(" and ");
+  const strengths = job.matchReasons.slice(0, 2).map(formatMatchReason).filter(Boolean);
   const gap = job.gaps[0];
-  const text = match >= 90
-    ? `Your profile is an exceptional match. ${strengths ? `Your ${strengths} align directly with what this team needs.` : ""} Apply promptly — top roles fill fast.`
-    : match >= 80
-    ? `Strong match. ${strengths ? `Your ${strengths} are key differentiators.` : ""} ${gap ? `Highlight your ${gap} in the application to stand out.` : ""}`
-    : `Good match with room to grow. ${strengths ? `Strengths: ${strengths}.` : ""} ${gap ? `Gap to address: ${gap}.` : ""}`;
-  return text;
+  const strengthText = strengths.length > 0 ? ` Strengths: ${strengths.map(toSentence).join(" ")}` : "";
+  const reviewText = gap ? ` Review before applying: ${toSentence(gap)}` : "";
+
+  if (roleMismatch) {
+    const additionalGap = gap && gap !== roleMismatch ? ` Also review: ${toSentence(gap)}` : "";
+    return `Low match. ${toSentence(roleMismatch)}${additionalGap}`.trim();
+  }
+
+  if (match >= 85) {
+    return `Excellent match.${strengthText}`.trim();
+  }
+  if (match >= 70) {
+    return `Strong match.${strengthText}${reviewText}`.trim();
+  }
+  if (match >= 55) {
+    return `Good match with some gaps.${strengthText}${reviewText}`.trim();
+  }
+  if (match >= 40) {
+    return `Partial match.${strengths.length > 0 ? ` Some alignment: ${strengths.map(toSentence).join(" ")}` : ""}${reviewText}`.trim();
+  }
+  return `Low match. ${gap ? `Main gap: ${toSentence(gap)}` : "The role does not align strongly with your profile."}`;
+}
+
+function readBreakdown(value: unknown): JobMatchBreakdown | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const score = (key: string) => typeof record[key] === "number" ? Math.max(0, Math.min(100, Math.round(record[key] as number))) : null;
+
+  return {
+    skills: score("skills"),
+    role: score("role"),
+    seniority: score("seniority"),
+    experience: score("experience"),
+    location: score("location"),
+    language: score("language"),
+    employment: score("employment"),
+    salary: score("salary"),
+    hardBlockerPenalty: typeof record.hardBlockerPenalty === "number" ? Math.max(0, Math.round(record.hardBlockerPenalty)) : 0,
+  };
 }
 
 const FILTERS = ["All Roles", "Remote Only", "High Match (90%+)", "Full-time"] as const;
@@ -163,6 +245,7 @@ export function JobsSplitPane({ jobs, selectedJobId }: { jobs: JobItem[]; select
     ? resolvedSelectedId
     : shown[0]?.id ?? null;
   const sel = effectiveSelectedId ? jobs.find((job) => job.id === effectiveSelectedId) ?? null : null;
+  const selectedBreakdown = sel ? readBreakdown(sel.matchBreakdown) : null;
 
   const selectJob = (job: JobItem) => {
     setSelectedId(job.id);
@@ -504,23 +587,30 @@ export function JobsSplitPane({ jobs, selectedJobId }: { jobs: JobItem[]; select
                   </span>
                 </div>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>
-                {[
-                  ["Skills alignment", Math.min(100, sel.matchScore + 4), TEAL],
-                  ["Experience fit",   Math.min(100, sel.matchScore - 4), "#7C5E2A"],
-                  ["Role seniority",   Math.min(100, sel.matchScore - 8), MUT],
-                ].map(([label, pct, color]) => (
-                  <div key={label as string} style={{ padding: "14px 16px", borderRadius: 8, background: BG, border: `1px solid ${BDR}` }}>
-                    <div style={{ fontSize: 11.5, color: MUT, marginBottom: 6, fontWeight: 500 }}>{label as string}</div>
-                    <div style={{ fontFamily: SERIF, fontSize: 24, color: TEXT, letterSpacing: "-0.5px", fontWeight: 300 }}>
-                      {pct as number}%
+              {selectedBreakdown ? (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>
+                  {[
+                    ["Skills alignment", selectedBreakdown.skills, TEAL],
+                    ["Role fit", selectedBreakdown.role, RUST],
+                    ["Seniority fit", selectedBreakdown.seniority, MUT],
+                    ["Experience fit", selectedBreakdown.experience, TEAL],
+                    ["Location fit", selectedBreakdown.location, RUST],
+                    ["Language fit", selectedBreakdown.language, MUT],
+                  ].map(([label, pct, color]) => (
+                    <div key={label as string} style={{ padding: "14px 16px", borderRadius: 8, background: BG, border: `1px solid ${BDR}` }}>
+                      <div style={{ fontSize: 11.5, color: MUT, marginBottom: 6, fontWeight: 500 }}>{label as string}</div>
+                      <div style={{ fontFamily: SERIF, fontSize: 24, color: TEXT, letterSpacing: "-0.5px", fontWeight: 300 }}>
+                        {pct === null ? "—" : `${pct}%`}
+                      </div>
+                      <div style={{ marginTop: 10, height: 3, borderRadius: 4, background: "rgba(24,20,14,0.07)" }}>
+                        <div style={{ height: "100%", width: `${pct ?? 0}%`, background: color as string, borderRadius: 4 }} />
+                      </div>
                     </div>
-                    <div style={{ marginTop: 10, height: 3, borderRadius: 4, background: "rgba(24,20,14,0.07)" }}>
-                      <div style={{ height: "100%", width: `${pct}%`, background: color as string, borderRadius: 4 }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <p style={{ fontSize: 13.5, color: MUT }}>Detailed scoring breakdown is unavailable for this job.</p>
+              )}
             </div>
           )}
         </div>

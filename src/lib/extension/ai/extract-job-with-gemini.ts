@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { generateGeminiJsonText } from "@/lib/ai/gemini";
 import { extensionJobSchema, normalizeApplicationUrl } from "@/lib/extension/validate-extension-job";
 
 const remotePolicySchema = z.enum(["remote", "hybrid", "onsite", "flexible"]).nullable();
@@ -79,6 +80,7 @@ const aiJobSchema = z.object({
   postedAt: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   applicationUrl: z.string().nullable().optional(),
+  sourceUrl: z.string().nullable().optional(),
   confidence: z.preprocess((value) => {
     if (typeof value === "string") return Number(value);
     return value;
@@ -175,14 +177,14 @@ function selectedPanelIdentity(snapshot: PageSnapshotInput) {
     : snapshot.mainText.slice(0, 4_000);
 }
 
-function selectedFallbackApplicationUrl(snapshot: PageSnapshotInput, identity: string) {
+function selectedFallbackSourceUrl(snapshot: PageSnapshotInput, identity: string) {
   const url = new URL(snapshot.url);
   url.hash = "";
   url.searchParams.set("__jobos_selected", hashString(identity));
   return normalizeApplicationUrl(url.toString());
 }
 
-function normalizeExtractedApplicationUrl(
+function normalizeSelectedJobUrl(
   value: string | null | undefined,
   fallback: string,
   snapshot: PageSnapshotInput,
@@ -191,7 +193,7 @@ function normalizeExtractedApplicationUrl(
   const candidate = value?.trim();
   if (!candidate) {
     return isLikelyListUrl(fallback)
-      ? selectedFallbackApplicationUrl(snapshot, identity)
+      ? selectedFallbackSourceUrl(snapshot, identity)
       : normalizeApplicationUrl(fallback);
   }
 
@@ -199,14 +201,25 @@ function normalizeExtractedApplicationUrl(
     const normalizedCandidate = normalizeApplicationUrl(new URL(candidate, fallback).toString());
     const normalizedFallback = normalizeApplicationUrl(fallback);
     if (normalizedCandidate === normalizedFallback && isLikelyListUrl(fallback)) {
-      return selectedFallbackApplicationUrl(snapshot, identity);
+      return selectedFallbackSourceUrl(snapshot, identity);
     }
 
     return normalizedCandidate;
   } catch {
     return isLikelyListUrl(fallback)
-      ? selectedFallbackApplicationUrl(snapshot, identity)
+      ? selectedFallbackSourceUrl(snapshot, identity)
       : normalizeApplicationUrl(fallback);
+  }
+}
+
+function normalizeApplyUrl(value: string | null | undefined, fallback: string) {
+  const candidate = value?.trim();
+  if (!candidate) return normalizeApplicationUrl(fallback);
+
+  try {
+    return normalizeApplicationUrl(new URL(candidate, fallback).toString());
+  } catch {
+    return normalizeApplicationUrl(fallback);
   }
 }
 
@@ -255,10 +268,12 @@ function promptForSnapshot(snapshot: PageSnapshotInput) {
     "- Use one panel as the source of truth. Do not combine salary, title, company, or location from different panels.",
     "- If salary appears in multiple panels, choose the salary from the same focused-detail panel as the selected job title and description.",
     "- Never use salary from a search-result card when a focused-detail panel is available.",
-    "- For applicationUrl, prefer a canonical selected-job/detail/apply link from the same focused-detail panel.",
-    "- Use panel links and button labels to identify the current job and its canonical/apply URL.",
-    "- If the browser URL is a search/list URL that does not change when selecting jobs, do not use it as applicationUrl when a more specific panel link exists.",
-    "- If no selected-job-specific link exists, return null for applicationUrl and the server will use the current page URL.",
+    "- For applicationUrl, return the actual apply destination URL when a link/button href is available.",
+    "- For sourceUrl, return the canonical selected-job/detail URL from the same focused-detail panel.",
+    "- Use panel links and button labels to identify the current job, apply URL, and canonical/detail URL.",
+    "- If the browser URL is a search/list URL that does not change when selecting jobs, do not use it as sourceUrl when a more specific panel link exists.",
+    "- If no apply link exists, return null for applicationUrl.",
+    "- If no selected-job-specific detail link exists, return null for sourceUrl and the server will use the current page URL.",
     "- Ignore similar jobs, recommended jobs, search result cards, ads, nav, footer, and unrelated numbers.",
     "- Do not reject a page only because the URL path contains search, jobs/search, or query parameters.",
     "- Return null fields only when no selected/current job detail can be found in the snapshot.",
@@ -287,7 +302,8 @@ function promptForSnapshot(snapshot: PageSnapshotInput) {
       employmentType: "string|null",
       postedAt: "string|null",
       description: "string|null",
-      applicationUrl: "selected job URL string|null",
+      applicationUrl: "apply URL string|null",
+      sourceUrl: "selected job detail/canonical URL string|null",
       confidence: "number 0-100",
       warnings: ["string"],
     }),
@@ -306,42 +322,12 @@ function promptForSnapshot(snapshot: PageSnapshotInput) {
 }
 
 async function callGemini(prompt: string, signal?: AbortSignal) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("GEMINI_API_KEY is not configured");
-
-  const model = (process.env.GEMINI_JOB_EXTRACT_MODEL || "gemini-3.1-flash-lite").replace(/^models\//, "");
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      signal,
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0,
-          responseMimeType: "application/json",
-        },
-      }),
-    }
-  );
-
-  const body = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message = typeof body?.error?.message === "string" ? body.error.message : "Gemini request failed";
-    throw new Error(message);
-  }
-
-  const text = body?.candidates?.[0]?.content?.parts
-    ?.map((part: { text?: string }) => part.text)
-    .filter(Boolean)
-    .join("\n");
-
-  if (!text) throw new Error("Gemini returned an empty response");
-  return text;
+  return generateGeminiJsonText({
+    prompt,
+    modelEnvVar: "GEMINI_JOB_EXTRACT_MODEL",
+    defaultModel: "gemini-3.1-flash-lite",
+    signal,
+  });
 }
 
 export async function extractJobWithGemini(snapshot: PageSnapshotInput, options?: { signal?: AbortSignal }) {
@@ -366,6 +352,9 @@ export async function extractJobWithGemini(snapshot: PageSnapshotInput, options?
     selectedPanelIdentity(snapshot),
   ].join("\n");
 
+  const sourceUrl = normalizeSelectedJobUrl(parsed.sourceUrl, snapshot.url, snapshot, identity);
+  const applicationUrl = normalizeApplyUrl(parsed.applicationUrl, sourceUrl);
+
   const jobInput = {
     title: parsed.title ?? "",
     company: parsed.company ?? "",
@@ -378,7 +367,8 @@ export async function extractJobWithGemini(snapshot: PageSnapshotInput, options?
     employmentType: parsed.employmentType ?? null,
     postedAt: parsed.postedAt ?? null,
     description: normalizeDescription(parsed.description),
-    applicationUrl: normalizeExtractedApplicationUrl(parsed.applicationUrl, snapshot.url, snapshot, identity),
+    applicationUrl,
+    sourceUrl,
     source: snapshot.hostname.toLowerCase(),
     scrapedAt: new Date().toISOString(),
   };

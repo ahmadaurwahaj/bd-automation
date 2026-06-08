@@ -13,6 +13,7 @@ export interface ExtractedJob {
   postedAt: string | null;
   description: string;
   applicationUrl: string;
+  sourceUrl: string;
   source: string;
   scrapedAt: string;
 }

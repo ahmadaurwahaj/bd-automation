@@ -1,40 +1,30 @@
 import { prisma } from "@/lib/db";
 import type { ExtensionJobInput } from "@/lib/extension/validate-extension-job";
+import { getRequirements } from "@/lib/jobs/ai-score-analysis";
+import { applyHardRequirementCaps, evaluateHardRequirementGates } from "@/lib/jobs/hard-requirement-gates";
+import { skillOnlyRequirements } from "@/lib/jobs/requirement-classification";
+import { blendAiScore, parseProfileLanguageEntries, parseProfileLanguages, unique } from "@/lib/jobs/scoring-normalization";
+import {
+  aggregateScore,
+  buildExplanation,
+  detectHardBlockers,
+  scoreEmployment,
+  scoreExperience,
+  scoreLanguage,
+  scoreLocation,
+  scoreRole,
+  scoreSalary,
+  scoreSeniority,
+  scoreSkills,
+} from "@/lib/jobs/scoring-rules";
+import { recordScoringValidationSample } from "@/lib/jobs/scoring-validation-log";
+import type { JobRequirements, JobScoreResult, MatchBreakdown, UserScoringProfile } from "@/lib/jobs/scoring-types";
 
-export interface JobScoreResult {
-  matchScore: number | null;
-  matchReasons: string[];
-  gaps: string[];
-}
+export type { JobScoreResult } from "@/lib/jobs/scoring-types";
 
-function words(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9+#.\s-]/g, " ")
-    .split(/\s+/)
-    .filter((word) => word.length >= 2);
-}
+const SCORING_VERSION = "hybrid-v2";
 
-function includesPhrase(haystack: string, phrase: string) {
-  return haystack.toLowerCase().includes(phrase.toLowerCase().trim());
-}
-
-function scorePercent(matched: number, total: number) {
-  if (total === 0) return 50;
-  return Math.round((matched / total) * 100);
-}
-
-function clampScore(value: number) {
-  return Math.max(0, Math.min(100, Math.round(value)));
-}
-
-function extractExperienceYears(text: string) {
-  const matches = [...text.matchAll(/(\d{1,2})\+?\s*(?:years|year|yrs|yr|jahre|jahr)/gi)];
-  if (matches.length === 0) return null;
-  return Math.max(...matches.map((match) => Number(match[1])).filter(Number.isFinite));
-}
-
-export async function scoreJobForUser(userId: string, job: ExtensionJobInput): Promise<JobScoreResult> {
+async function buildUserScoringProfile(userId: string): Promise<UserScoringProfile | null> {
   const profile = await prisma.profile.findUnique({
     where: { userId },
     select: {
@@ -42,97 +32,145 @@ export async function scoreJobForUser(userId: string, job: ExtensionJobInput): P
       softSkills: true,
       targetRoles: true,
       targetLocations: true,
+      certifications: true,
+      languages: true,
       remotePreference: true,
+      preferredContractType: true,
       currentRole: true,
       yearsExperience: true,
+      salaryExpectationMin: true,
+      salaryExpectationMax: true,
+      salaryExpectationCurrency: true,
+      workPermit: true,
+      rightToWork: true,
+      requiresSponsorship: true,
+      willingToRelocate: true,
+      city: true,
+      country: true,
+      baseCVText: true,
     },
   });
 
-  if (!profile) {
-    return { matchScore: null, matchReasons: [], gaps: [] };
-  }
-
-  const jobText = `${job.title} ${job.company} ${job.location ?? ""} ${job.employmentType ?? ""} ${job.description}`.toLowerCase();
-  const jobWords = new Set(words(jobText));
-  const skills = [...profile.technicalSkills, ...profile.softSkills]
-    .map((skill) => skill.trim())
-    .filter(Boolean);
-
-  const matchedSkills = skills.filter((skill) => includesPhrase(jobText, skill));
-  const skillsScore = scorePercent(matchedSkills.length, Math.min(Math.max(skills.length, 1), 12));
-
-  const targetRoles = profile.targetRoles.map((role) => role.trim()).filter(Boolean);
-  const roleMatched = targetRoles.some((role) => includesPhrase(job.title, role) || includesPhrase(job.description, role));
-  const currentRoleMatched = profile.currentRole ? includesPhrase(job.title, profile.currentRole) || includesPhrase(job.description, profile.currentRole) : false;
-  const roleScore = targetRoles.length === 0 && !profile.currentRole ? 60 : roleMatched || currentRoleMatched ? 100 : 35;
-
-  const targetLocations = profile.targetLocations.map((location) => location.trim().toLowerCase()).filter(Boolean);
-  const locationMatched = targetLocations.length === 0 || targetLocations.some((location) => {
-    return job.location?.toLowerCase().includes(location) || job.remotePolicy === "remote";
-  });
-  const remoteMatched = !profile.remotePreference || profile.remotePreference === "flexible" || profile.remotePreference === job.remotePolicy;
-  const locationScore = locationMatched && remoteMatched ? 100 : locationMatched || remoteMatched ? 65 : 30;
-
-  const requiredYears = extractExperienceYears(jobText);
-  const experienceScore = requiredYears == null || profile.yearsExperience == null
-    ? 60
-    : profile.yearsExperience >= requiredYears
-      ? 100
-      : Math.max(20, Math.round((profile.yearsExperience / requiredYears) * 100));
-
-  const matchScore = clampScore(
-    skillsScore * 0.45 +
-    roleScore * 0.25 +
-    locationScore * 0.15 +
-    experienceScore * 0.15
-  );
-
-  const matchReasons: string[] = [];
-  const gaps: string[] = [];
-
-  if (matchedSkills.length > 0) {
-    matchReasons.push(`Matches ${matchedSkills.slice(0, 4).join(", ")}`);
-  }
-
-  if (roleMatched || currentRoleMatched) {
-    matchReasons.push("Role title aligns with your target profile");
-  }
-
-  if (locationMatched) {
-    matchReasons.push(job.remotePolicy === "remote" ? "Remote role fits your location preferences" : "Location matches your preferences");
-  }
-
-  if (requiredYears != null && profile.yearsExperience != null && profile.yearsExperience >= requiredYears) {
-    matchReasons.push(`Meets ${requiredYears}+ years experience requirement`);
-  }
-
-  const missingSkills = skills
-    .filter((skill) => !matchedSkills.includes(skill))
-    .filter((skill) => jobWords.has(skill.toLowerCase()));
-
-  if (matchedSkills.length === 0 && skills.length > 0) {
-    gaps.push("No clear overlap with saved profile skills");
-  }
-
-  if (!roleMatched && !currentRoleMatched && (targetRoles.length > 0 || profile.currentRole)) {
-    gaps.push("Role title does not strongly match target roles");
-  }
-
-  if (!locationMatched || !remoteMatched) {
-    gaps.push("Location or remote policy may not match preferences");
-  }
-
-  if (requiredYears != null && profile.yearsExperience != null && profile.yearsExperience < requiredYears) {
-    gaps.push(`Role asks for ${requiredYears}+ years; profile has ${profile.yearsExperience}`);
-  }
-
-  if (missingSkills.length > 0 && gaps.length < 3) {
-    gaps.push(`Review required skills: ${missingSkills.slice(0, 3).join(", ")}`);
-  }
+  if (!profile) return null;
 
   return {
-    matchScore,
-    matchReasons: matchReasons.slice(0, 5),
-    gaps: gaps.slice(0, 5),
+    ...profile,
+    technicalSkills: unique(profile.technicalSkills),
+    softSkills: unique(profile.softSkills),
+    targetRoles: unique(profile.targetRoles),
+    targetLocations: unique(profile.targetLocations),
+    certifications: unique(profile.certifications),
+    languages: parseProfileLanguages(profile.languages),
+    languageEntries: parseProfileLanguageEntries(profile.languages),
   };
+}
+
+function profileValidationSnapshot(profile: UserScoringProfile | null) {
+  if (!profile) return null;
+  return {
+    technicalSkills: profile.technicalSkills,
+    softSkills: profile.softSkills,
+    targetRoles: profile.targetRoles,
+    currentRole: profile.currentRole,
+    yearsExperience: profile.yearsExperience,
+    targetLocations: profile.targetLocations,
+    remotePreference: profile.remotePreference,
+    preferredContractType: profile.preferredContractType,
+    certifications: profile.certifications,
+    languages: profile.languages,
+    languageEntries: profile.languageEntries,
+    salaryExpectationMin: profile.salaryExpectationMin,
+    salaryExpectationMax: profile.salaryExpectationMax,
+    salaryExpectationCurrency: profile.salaryExpectationCurrency,
+    workPermit: profile.workPermit,
+    rightToWork: profile.rightToWork,
+    requiresSponsorship: profile.requiresSponsorship,
+    willingToRelocate: profile.willingToRelocate,
+    city: profile.city,
+    country: profile.country,
+    baseCVExcerpt: profile.baseCVText?.slice(0, 1_500) ?? null,
+  };
+}
+
+async function recordValidation(userId: string, job: ExtensionJobInput, profile: UserScoringProfile | null, result: JobScoreResult) {
+  await recordScoringValidationSample({
+    userId,
+    job,
+    profile: profileValidationSnapshot(profile),
+    result,
+  });
+}
+
+function sanitizeRequirementsForScoring(requirements: JobRequirements): JobRequirements {
+  return {
+    ...requirements,
+    requiredSkills: skillOnlyRequirements(requirements.requiredSkills),
+    preferredSkills: skillOnlyRequirements(requirements.preferredSkills),
+    matchedSkills: skillOnlyRequirements(requirements.matchedSkills),
+    missingRequiredSkills: skillOnlyRequirements(requirements.missingRequiredSkills),
+  };
+}
+
+export async function scoreJobForUser(userId: string, job: ExtensionJobInput): Promise<JobScoreResult> {
+  const profile = await buildUserScoringProfile(userId);
+  if (!profile) {
+    const result = {
+      matchScore: null,
+      matchReasons: [],
+      gaps: [],
+      breakdown: null,
+      confidence: null,
+      requirements: null,
+      hardRequirementGates: [],
+      warnings: ["No profile found; scoring skipped."],
+      version: SCORING_VERSION,
+    };
+    await recordValidation(userId, job, profile, result);
+    return result;
+  }
+
+  const extracted = await getRequirements(userId, job, profile);
+  const requirements = sanitizeRequirementsForScoring(extracted.requirements);
+  const warnings = extracted.warnings;
+  const skillResult = scoreSkills(profile, requirements);
+  const roleResult = scoreRole(profile, job, requirements);
+  const seniority = scoreSeniority(profile, requirements);
+  const experience = scoreExperience(profile, requirements);
+  const location = scoreLocation(profile, requirements);
+  const language = scoreLanguage(profile, requirements);
+  const employment = scoreEmployment(profile, requirements);
+  const salary = scoreSalary(profile, requirements);
+  const hardRequirementGates = evaluateHardRequirementGates(profile, requirements);
+
+  const initialBreakdown = {
+    skills: skillResult.score,
+    role: roleResult.score,
+    seniority: blendAiScore(seniority, requirements.recommendedBreakdown?.seniority, 0.10),
+    experience: blendAiScore(experience, requirements.recommendedBreakdown?.experience, 0.10),
+    location,
+    language,
+    employment,
+    salary,
+  };
+  const blockers = detectHardBlockers(profile, requirements, initialBreakdown, roleResult, hardRequirementGates);
+  const breakdown: MatchBreakdown = {
+    ...initialBreakdown,
+    hardBlockerPenalty: blockers.length,
+  };
+  const matchScore = applyHardRequirementCaps(aggregateScore(breakdown, blockers), hardRequirementGates);
+  const explanation = buildExplanation(profile, requirements, skillResult, roleResult.matched, breakdown, blockers, hardRequirementGates);
+
+  const result = {
+    matchScore,
+    matchReasons: explanation.matchReasons,
+    gaps: explanation.gaps,
+    breakdown,
+    confidence: requirements.confidence,
+    requirements,
+    hardRequirementGates,
+    warnings,
+    version: SCORING_VERSION,
+  };
+  await recordValidation(userId, job, profile, result);
+  return result;
 }

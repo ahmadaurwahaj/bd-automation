@@ -190,6 +190,7 @@ model Job {
 
   // Source
   source            String      // stepstone, xing, greenhouse, lever, workday, manual, other
+  sourceUrl         String?     // Original job detail/selected-listing URL from the source platform
   externalId        String?     // ID from source platform
   postedAt          DateTime?   // When the job was originally posted
   scrapedAt         DateTime?   // When the browser extension scraped the page
@@ -198,6 +199,12 @@ model Job {
   matchScore        Int?        // 0-100
   matchReasons      String[]    // Requirements the user meets
   gaps              String[]    // Requirements the user lacks
+  matchBreakdown    Json?
+  matchConfidence   Int?
+  matchScoringVersion String?
+  matchScoredAt     DateTime?
+  matchWarnings     String[]    @default([])
+  jobRequirements   Json?
   isShortlisted     Boolean     @default(false)
 
   // Status
@@ -217,6 +224,7 @@ model Job {
   followUps         FollowUp[]
 
   @@unique([userId, applicationUrl])
+  @@unique([userId, sourceUrl])
 }
 
 // ─────────────────────────────────────────

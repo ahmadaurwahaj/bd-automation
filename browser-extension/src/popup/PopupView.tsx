@@ -246,7 +246,7 @@ export function Popup() {
     setState({ status: "loading", message: "Checking saved status..." });
 
     try {
-      const existing = await checkExistingJob(job.applicationUrl);
+      const existing = await checkExistingJob(job);
       if (existing.status === "duplicate") {
         setState({ status: "duplicate", result: existing });
         return;

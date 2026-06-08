@@ -20,6 +20,7 @@ export const extensionJobSchema = z.object({
   postedAt: optionalText,
   description: normalizedString.min(1).max(100_000),
   applicationUrl: normalizedString.url().max(2048),
+  sourceUrl: normalizedString.url().max(2048).optional(),
   source: normalizedString.min(1).max(255),
   scrapedAt: normalizedString.datetime(),
 });
@@ -56,11 +57,15 @@ export function validateExtensionJobPayload(body: unknown) {
   if (!parsed.success) return { ok: false as const, error: parsed.error.flatten() };
 
   const job = parsed.data.job;
+  const applicationUrl = normalizeApplicationUrl(job.applicationUrl);
+  const sourceUrl = normalizeApplicationUrl(job.sourceUrl ?? job.applicationUrl);
+
   return {
     ok: true as const,
     job: {
       ...job,
-      applicationUrl: normalizeApplicationUrl(job.applicationUrl),
+      applicationUrl,
+      sourceUrl,
       source: job.source.toLowerCase(),
     },
   };

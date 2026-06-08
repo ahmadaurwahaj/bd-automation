@@ -11,9 +11,14 @@ export type SyncResponse =
         title: string;
         company: string;
         applicationUrl: string;
+        sourceUrl: string | null;
         matchScore: number | null;
         matchReasons: string[];
         gaps: string[];
+        matchBreakdown?: Record<string, number | null> | null;
+        matchConfidence?: number | null;
+        matchWarnings?: string[];
+        matchScoringVersion?: string | null;
         viewUrl: string;
       };
       warning?: string;
@@ -25,6 +30,12 @@ export type SyncResponse =
         title: string;
         company: string;
         matchScore: number | null;
+        matchReasons?: string[];
+        gaps?: string[];
+        matchBreakdown?: Record<string, number | null> | null;
+        matchConfidence?: number | null;
+        matchWarnings?: string[];
+        matchScoringVersion?: string | null;
         viewUrl: string;
       };
     };
@@ -53,9 +64,10 @@ export async function getSessionStatus() {
   return { authenticated: response.ok };
 }
 
-export async function checkExistingJob(applicationUrl: string): Promise<ExistingJobResponse> {
+export async function checkExistingJob(job: Pick<ExtractedJob, "applicationUrl" | "sourceUrl">): Promise<ExistingJobResponse> {
   const url = new URL(jobosUrl("/api/extension/jobs"));
-  url.searchParams.set("applicationUrl", applicationUrl);
+  url.searchParams.set("applicationUrl", job.applicationUrl);
+  url.searchParams.set("sourceUrl", job.sourceUrl);
 
   const response = await fetch(url.toString(), {
     credentials: "include",
