@@ -4,28 +4,22 @@ import { useMemo } from "react";
 import { CheckCircle, AlertCircle } from "lucide-react";
 
 interface KeywordSidebarProps {
-  jobDescription: string;
+  jobKeywords: string[];
   cvContent: string;
   gaps: string[];
 }
 
-function extractKeywords(text: string): string[] {
-  const techTerms = [
-    "React", "TypeScript", "JavaScript", "Node.js", "Python", "SQL", "PostgreSQL",
-    "Docker", "Kubernetes", "AWS", "Azure", "GCP", "GraphQL", "REST", "API",
-    "CI/CD", "Git", "Agile", "Scrum", "Machine Learning", "AI", "Next.js",
-    "Vue", "Angular", "Go", "Rust", "Java", "Spring", "Terraform",
-  ];
-  const lower = text.toLowerCase();
-  return techTerms.filter((k) => lower.includes(k.toLowerCase()));
+function includesKeyword(text: string, keyword: string) {
+  return text.toLowerCase().includes(keyword.toLowerCase());
 }
 
-export function KeywordSidebar({ jobDescription, cvContent, gaps }: KeywordSidebarProps) {
-  const jobKeywords = useMemo(() => extractKeywords(jobDescription), [jobDescription]);
-  const cvKeywords = useMemo(() => extractKeywords(cvContent), [cvContent]);
-
-  const matched = jobKeywords.filter((k) => cvKeywords.includes(k));
-  const missing = jobKeywords.filter((k) => !cvKeywords.includes(k));
+export function KeywordSidebar({ jobKeywords, cvContent, gaps }: KeywordSidebarProps) {
+  const matched = useMemo(() => {
+    return jobKeywords.filter((keyword) => includesKeyword(cvContent, keyword));
+  }, [cvContent, jobKeywords]);
+  const missing = useMemo(() => {
+    return jobKeywords.filter((keyword) => !includesKeyword(cvContent, keyword));
+  }, [cvContent, jobKeywords]);
   const score = jobKeywords.length > 0 ? Math.round((matched.length / jobKeywords.length) * 100) : 0;
 
   return (
@@ -78,7 +72,7 @@ export function KeywordSidebar({ jobDescription, cvContent, gaps }: KeywordSideb
         )}
 
         {/* Missing */}
-        {missing.length > 0 && (
+        {missing.length > 0 ? (
           <div>
             <p className="text-xs font-mono uppercase tracking-widest mb-2" style={{ color: "var(--muted)" }}>
               Missing
@@ -92,7 +86,11 @@ export function KeywordSidebar({ jobDescription, cvContent, gaps }: KeywordSideb
               ))}
             </div>
           </div>
-        )}
+        ) : jobKeywords.length === 0 ? (
+          <p className="text-xs font-mono" style={{ color: "var(--muted)" }}>
+            No saved job keywords available.
+          </p>
+        ) : null}
 
         {/* Identified Gaps from AI */}
         {gaps.length > 0 && (

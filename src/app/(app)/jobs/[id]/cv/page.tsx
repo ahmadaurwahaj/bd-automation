@@ -5,6 +5,53 @@ import { CVPageClient } from "@/components/cv/CVPageClient";
 
 const APPLIED_STATUSES = new Set(["APPLIED", "INTERVIEW", "OFFER", "REJECTED", "WITHDRAWN"]);
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function stringArray(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+}
+
+function parseMissingSkillGap(gap: string) {
+  const match = gap.match(/^missing required skills:\s*(.+)$/i);
+  if (!match) return [];
+
+  return match[1]
+    .split(",")
+    .map((skill) => skill.trim())
+    .filter(Boolean);
+}
+
+function uniqueKeywords(values: string[]) {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const value of values) {
+    const cleaned = value.trim();
+    const key = cleaned.toLowerCase();
+    if (!cleaned || seen.has(key)) continue;
+    seen.add(key);
+    result.push(cleaned);
+  }
+
+  return result;
+}
+
+function savedJobKeywords(jobRequirements: unknown, gaps: string[]) {
+  const requirements = isRecord(jobRequirements) ? jobRequirements : {};
+  const requirementSkills = [
+    ...stringArray(requirements.requiredSkills),
+    ...stringArray(requirements.preferredSkills),
+    ...stringArray(requirements.matchedSkills),
+    ...stringArray(requirements.missingRequiredSkills),
+  ];
+  const gapSkills = gaps.flatMap(parseMissingSkillGap);
+
+  return uniqueKeywords([...requirementSkills, ...gapSkills]);
+}
+
 export default async function CVEditorPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
@@ -33,7 +80,7 @@ export default async function CVEditorPage({ params }: { params: Promise<{ id: s
       jobId={job.id}
       jobTitle={job.title}
       company={job.company}
-      jobDescription={job.description}
+      jobKeywords={savedJobKeywords(job.jobRequirements, job.gaps)}
       gaps={job.gaps}
       existingCVId={existingCV?.id}
       existingCVContent={existingCV?.content ?? undefined}

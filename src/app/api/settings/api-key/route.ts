@@ -1,7 +1,41 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { encryptKey, decryptKey } from "@/lib/crypto";
+import { decryptKey, encryptKey } from "@/lib/crypto";
+
+type AiProvider = "anthropic" | "gemini";
+
+function isAiProvider(value: unknown): value is AiProvider {
+  return value === "anthropic" || value === "gemini";
+}
+
+function maskKey(provider: AiProvider, encrypted: string | null) {
+  if (!encrypted) return null;
+
+  try {
+    const decrypted = decryptKey(encrypted);
+    if (provider === "anthropic") return `sk-ant-••••...••••${decrypted.slice(-4)}`;
+    return `gemini-••••...••••${decrypted.slice(-4)}`;
+  } catch {
+    return provider === "anthropic" ? "sk-ant-••••...••••????" : "gemini-••••...••••????";
+  }
+}
+
+function validateKey(provider: AiProvider, key: string) {
+  if (provider === "anthropic") {
+    return key.startsWith("sk-ant-") && key.length >= 20;
+  }
+
+  return key.length >= 20 && !/\s/.test(key);
+}
+
+function invalidKeyMessage(provider: AiProvider) {
+  if (provider === "anthropic") {
+    return "Invalid Anthropic API key. It must start with sk-ant-.";
+  }
+
+  return "Invalid Gemini API key. Paste the full key without spaces.";
+}
 
 export async function GET() {
   const session = await auth();
@@ -10,26 +44,29 @@ export async function GET() {
   try {
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { anthropicKeyEnc: true, keyVerifiedAt: true },
+      select: {
+        anthropicKeyEnc: true,
+        keyVerifiedAt: true,
+        geminiKeyEnc: true,
+        geminiKeyVerifiedAt: true,
+        cvAiProvider: true,
+      },
     });
 
-    if (!user?.anthropicKeyEnc) {
-      return NextResponse.json({ hasKey: false, maskedKey: null, verifiedAt: null });
-    }
-
-    let maskedKey: string | null = null;
-    try {
-      const decrypted = decryptKey(user.anthropicKeyEnc);
-      const last4 = decrypted.slice(-4);
-      maskedKey = `sk-ant-••••...••••${last4}`;
-    } catch {
-      maskedKey = "sk-ant-••••...••••????";
-    }
-
     return NextResponse.json({
-      hasKey: true,
-      maskedKey,
-      verifiedAt: user.keyVerifiedAt?.toISOString() ?? null,
+      activeCvProvider: isAiProvider(user?.cvAiProvider) ? user.cvAiProvider : "anthropic",
+      providers: {
+        anthropic: {
+          hasKey: Boolean(user?.anthropicKeyEnc),
+          maskedKey: maskKey("anthropic", user?.anthropicKeyEnc ?? null),
+          verifiedAt: user?.keyVerifiedAt?.toISOString() ?? null,
+        },
+        gemini: {
+          hasKey: Boolean(user?.geminiKeyEnc),
+          maskedKey: maskKey("gemini", user?.geminiKeyEnc ?? null),
+          verifiedAt: user?.geminiKeyVerifiedAt?.toISOString() ?? null,
+        },
+      },
     });
   } catch (err) {
     console.error("[settings/api-key GET]", err);
@@ -41,46 +78,90 @@ export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  let body: { key?: string };
+  let body: { provider?: unknown; key?: unknown; activeCvProvider?: unknown };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const key = body.key;
-  if (!key || !key.startsWith("sk-ant-") || key.length < 20) {
-    return NextResponse.json(
-      { error: "Invalid API key. Must start with sk-ant- and be at least 20 characters." },
-      { status: 422 }
-    );
+  const dbUpdate: Record<string, unknown> = {};
+
+  if (body.activeCvProvider !== undefined) {
+    if (!isAiProvider(body.activeCvProvider)) {
+      return NextResponse.json({ error: "Invalid CV AI provider." }, { status: 422 });
+    }
+    dbUpdate.cvAiProvider = body.activeCvProvider;
+  }
+
+  if (body.key !== undefined || body.provider !== undefined) {
+    if (!isAiProvider(body.provider)) {
+      return NextResponse.json({ error: "Invalid API key provider." }, { status: 422 });
+    }
+
+    if (typeof body.key !== "string" || !validateKey(body.provider, body.key.trim())) {
+      return NextResponse.json({ error: invalidKeyMessage(body.provider) }, { status: 422 });
+    }
+
+    const encrypted = encryptKey(body.key.trim());
+    if (body.provider === "anthropic") {
+      dbUpdate.anthropicKeyEnc = encrypted;
+      dbUpdate.keyVerifiedAt = null;
+    } else {
+      dbUpdate.geminiKeyEnc = encrypted;
+      dbUpdate.geminiKeyVerifiedAt = null;
+    }
+  }
+
+  if (Object.keys(dbUpdate).length === 0) {
+    return NextResponse.json({ error: "No changes provided." }, { status: 400 });
   }
 
   try {
-    const anthropicKeyEnc = encryptKey(key);
+    if (isAiProvider(dbUpdate.cvAiProvider)) {
+      const user = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { anthropicKeyEnc: true, geminiKeyEnc: true },
+      });
+      const hasRequiredKey = dbUpdate.cvAiProvider === "gemini"
+        ? Boolean(dbUpdate.geminiKeyEnc ?? user?.geminiKeyEnc)
+        : Boolean(dbUpdate.anthropicKeyEnc ?? user?.anthropicKeyEnc);
+
+      if (!hasRequiredKey) {
+        const label = dbUpdate.cvAiProvider === "gemini" ? "Gemini" : "Anthropic";
+        return NextResponse.json({ error: `Add a ${label} API key before selecting it for CV crafting.` }, { status: 422 });
+      }
+    }
+
     await prisma.user.update({
       where: { id: session.user.id },
-      data: { anthropicKeyEnc, keyVerifiedAt: new Date() },
+      data: dbUpdate,
     });
 
-    const last4 = key.slice(-4);
-    const maskedKey = `sk-ant-••••...••••${last4}`;
-
-    return NextResponse.json({ ok: true, maskedKey });
+    return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[settings/api-key POST]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const provider = req.nextUrl.searchParams.get("provider");
+  if (!isAiProvider(provider)) {
+    return NextResponse.json({ error: "Invalid API key provider." }, { status: 422 });
+  }
+
+  const data = provider === "anthropic"
+    ? { anthropicKeyEnc: null, keyVerifiedAt: null }
+    : { geminiKeyEnc: null, geminiKeyVerifiedAt: null };
 
   try {
     await prisma.user.update({
       where: { id: session.user.id },
-      data: { anthropicKeyEnc: null, keyVerifiedAt: null },
+      data,
     });
     return NextResponse.json({ ok: true });
   } catch (err) {

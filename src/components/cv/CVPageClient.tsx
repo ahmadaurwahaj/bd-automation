@@ -7,13 +7,12 @@ import { PdfPreview } from "@/components/cv/PdfPreview";
 import { KeywordSidebar } from "@/components/cv/KeywordSidebar";
 import { ExportButton } from "@/components/cv/ExportButton";
 import { ArrowLeft, Sparkles, Loader2, FileText } from "lucide-react";
-import Link from "next/link";
 
 interface CVPageClientProps {
   jobId: string;
   jobTitle: string;
   company: string;
-  jobDescription: string;
+  jobKeywords: string[];
   gaps: string[];
   existingCVId?: string;
   existingCVContent?: string;
@@ -25,7 +24,7 @@ export function CVPageClient({
   jobId,
   jobTitle,
   company,
-  jobDescription,
+  jobKeywords,
   gaps,
   existingCVId,
   existingCVContent,
@@ -224,7 +223,7 @@ export function CVPageClient({
         {/* Keyword sidebar */}
         <div className="w-64 flex-shrink-0 hidden lg:flex flex-col">
           <KeywordSidebar
-            jobDescription={jobDescription}
+            jobKeywords={jobKeywords}
             cvContent={streamText}
             gaps={gaps}
           />
