@@ -1,10 +1,15 @@
 "use client";
 
-import { useState, useEffect, useCallback, KeyboardEvent } from "react";
-import { X, Loader2 } from "lucide-react";
+import { useState, useEffect, KeyboardEvent } from "react";
+import { ChevronDown, X, Loader2 } from "lucide-react";
+
+interface LanguageEntry {
+  language: string;
+  level: string;
+}
 
 interface ProfileData {
-  email: string;          // contact email shown in CV (overrides auth email)
+  email: string;
   fullName: string;
   phone: string;
   city: string;
@@ -22,8 +27,17 @@ interface ProfileData {
   salaryExpectationMax: string;
   salaryExpectationCurrency: string;
   remotePreference: string;
+  preferredContractType: string;
   targetRoles: string[];
+  targetLocations: string[];
   technicalSkills: string[];
+  softSkills: string[];
+  certifications: string[];
+  languages: LanguageEntry[];
+  workPermit: string;
+  rightToWork: string;
+  requiresSponsorship: boolean;
+  willingToRelocate: boolean;
   professionalSummary: string;
   motivationSummary: string;
   cvCraftInstructions: string;
@@ -31,6 +45,13 @@ interface ProfileData {
 
 const REMOTE_OPTIONS = ["remote", "hybrid", "onsite", "flexible"];
 const CURRENCY_OPTIONS = ["EUR", "USD", "GBP", "CHF", "Other"];
+const CONTRACT_OPTIONS = [
+  { value: "", label: "Not set" },
+  { value: "fulltime", label: "Full-time" },
+  { value: "contract", label: "Contract / Freelance" },
+  { value: "both", label: "Both" },
+];
+const LANGUAGE_LEVEL_OPTIONS = ["Native", "C2", "C1", "B2", "B1", "A2", "A1"];
 
 function TagInput({
   label,
@@ -105,7 +126,128 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 const inputBase = "w-full border-2 px-3 py-2.5 text-sm outline-none transition-colors font-mono";
-const inputStyle = { background: "var(--bg)", borderColor: "var(--border)", color: "var(--fg)" };
+const inputStyle: React.CSSProperties = { background: "var(--bg)", borderColor: "var(--border)", color: "var(--fg)" };
+const selectStyle: React.CSSProperties = { ...inputStyle, appearance: "none", paddingRight: 44 };
+
+const numberOrNull = (value: string) => {
+  const trimmed = value.trim();
+  return trimmed ? parseInt(trimmed, 10) : null;
+};
+
+function SelectControl({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
+  return (
+    <div style={{ position: "relative", ...style }}>
+      {children}
+      <ChevronDown
+        size={15}
+        style={{
+          position: "absolute",
+          right: 14,
+          top: "50%",
+          transform: "translateY(-50%)",
+          pointerEvents: "none",
+          color: "var(--fg)",
+        }}
+      />
+    </div>
+  );
+}
+
+function LanguageRepeater({
+  values,
+  onChange,
+}: {
+  values: LanguageEntry[];
+  onChange: (v: LanguageEntry[]) => void;
+}) {
+  const add = () => onChange([...values, { language: "", level: "" }]);
+  const remove = (i: number) => onChange(values.filter((_, idx) => idx !== i));
+  const update = (i: number, key: keyof LanguageEntry, val: string) =>
+    onChange(values.map((entry, idx) => (idx === i ? { ...entry, [key]: val } : entry)));
+
+  return (
+    <div>
+      <label className="block text-xs font-mono uppercase tracking-wider mb-2" style={{ color: "var(--muted)" }}>
+        Languages
+      </label>
+      <div className="space-y-2">
+        {values.map((entry, i) => (
+          <div key={i} className="flex gap-2 items-center">
+            <input
+              className={inputBase}
+              style={{ ...inputStyle, flex: 1 }}
+              value={entry.language}
+              onChange={(e) => update(i, "language", e.target.value)}
+              placeholder="German"
+            />
+            <SelectControl style={{ width: 130, flex: "none" }}>
+              <select
+                className={inputBase}
+                style={selectStyle}
+                value={entry.level}
+                onChange={(e) => update(i, "level", e.target.value)}
+              >
+                <option value="">Level</option>
+                {LANGUAGE_LEVEL_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </SelectControl>
+            <button
+              onClick={() => remove(i)}
+              className="flex-shrink-0 p-1"
+              style={{ color: "var(--muted)" }}
+              type="button"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        ))}
+      </div>
+      <button
+        onClick={add}
+        className="mt-2 text-xs font-mono px-3 py-1.5 border-2 transition-colors"
+        style={{ borderColor: "var(--border)", color: "var(--muted)", background: "transparent" }}
+        onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(27,74,92,0.3)"; e.currentTarget.style.color = "var(--accent)"; }}
+        onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--muted)"; }}
+        type="button"
+      >
+        + Add Language
+      </button>
+    </div>
+  );
+}
+
+function CheckboxField({
+  label,
+  checked,
+  onChange,
+  hint,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  hint?: string;
+}) {
+  return (
+    <div>
+      <label className="flex items-center gap-2.5 cursor-pointer select-none">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          className="w-4 h-4"
+          style={{ accentColor: "var(--accent)" }}
+        />
+        <span className="text-xs font-mono uppercase tracking-wider" style={{ color: "var(--muted)" }}>
+          {label}
+        </span>
+      </label>
+      {hint && (
+        <p className="text-xs font-mono mt-1.5 ml-6" style={{ color: "var(--muted)" }}>{hint}</p>
+      )}
+    </div>
+  );
+}
+
 
 export function ProfileTab() {
   const [data, setData] = useState<ProfileData>({
@@ -113,7 +255,10 @@ export function ProfileTab() {
     linkedinUrl: "", githubUrl: "", xingUrl: "", portfolioUrl: "",
     currentRole: "", currentCompany: "", yearsExperience: "", noticePeriod: "",
     salaryExpectationMin: "", salaryExpectationMax: "", salaryExpectationCurrency: "EUR",
-    remotePreference: "", targetRoles: [], technicalSkills: [],
+    remotePreference: "", preferredContractType: "",
+    targetRoles: [], targetLocations: [], technicalSkills: [], softSkills: [],
+    certifications: [], languages: [],
+    workPermit: "", rightToWork: "", requiresSponsorship: false, willingToRelocate: false,
     professionalSummary: "", motivationSummary: "", cvCraftInstructions: "",
   });
   const [authEmail, setAuthEmail] = useState<string>("");
@@ -122,44 +267,65 @@ export function ProfileTab() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
-    const res = await fetch("/api/settings/profile").catch(() => null);
-    if (res?.ok) {
-      const d = await res.json();
-      const p = d.profile ?? {};
-      // d.user.email is the auth identity; shown as hint when profile.email is blank
-      if (d.user?.email) setAuthEmail(d.user.email);
-      setData((prev) => ({
-        ...prev,
-        email: p.email ?? "",
-        fullName: p.fullName ?? "",
-        phone: p.phone ?? "",
-        city: p.city ?? "",
-        country: p.country ?? "Germany",
-        headline: p.headline ?? "",
-        linkedinUrl: p.linkedinUrl ?? "",
-        githubUrl: p.githubUrl ?? "",
-        xingUrl: p.xingUrl ?? "",
-        portfolioUrl: p.portfolioUrl ?? "",
-        currentRole: p.currentRole ?? "",
-        currentCompany: p.currentCompany ?? "",
-        yearsExperience: p.yearsExperience != null ? String(p.yearsExperience) : "",
-        noticePeriod: p.noticePeriod ?? "",
-        salaryExpectationMin: p.salaryExpectationMin != null ? String(p.salaryExpectationMin) : "",
-        salaryExpectationMax: p.salaryExpectationMax != null ? String(p.salaryExpectationMax) : "",
-        salaryExpectationCurrency: p.salaryExpectationCurrency ?? "EUR",
-        remotePreference: p.remotePreference ?? "",
-        targetRoles: p.targetRoles ?? [],
-        technicalSkills: p.technicalSkills ?? [],
-        professionalSummary: p.professionalSummary ?? "",
-        motivationSummary: p.motivationSummary ?? "",
-        cvCraftInstructions: p.cvCraftInstructions ?? "",
-      }));
-    }
-    setLoading(false);
-  }, []);
+  useEffect(() => {
+    let cancelled = false;
 
-  useEffect(() => { load(); }, [load]);
+    fetch("/api/settings/profile")
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return res.json();
+      })
+      .then((d) => {
+        if (cancelled) return;
+
+        const p = d?.profile ?? {};
+        // d.user.email is the auth identity; shown as hint when profile.email is blank
+        if (d?.user?.email) setAuthEmail(d.user.email);
+        setData((prev) => ({
+          ...prev,
+          email: p.email ?? "",
+          fullName: p.fullName ?? "",
+          phone: p.phone ?? "",
+          city: p.city ?? "",
+          country: p.country ?? "Germany",
+          headline: p.headline ?? "",
+          linkedinUrl: p.linkedinUrl ?? "",
+          githubUrl: p.githubUrl ?? "",
+          xingUrl: p.xingUrl ?? "",
+          portfolioUrl: p.portfolioUrl ?? "",
+          currentRole: p.currentRole ?? "",
+          currentCompany: p.currentCompany ?? "",
+          yearsExperience: p.yearsExperience != null ? String(p.yearsExperience) : "",
+          noticePeriod: p.noticePeriod ?? "",
+          salaryExpectationMin: p.salaryExpectationMin != null ? String(p.salaryExpectationMin) : "",
+          salaryExpectationMax: p.salaryExpectationMax != null ? String(p.salaryExpectationMax) : "",
+          salaryExpectationCurrency: p.salaryExpectationCurrency ?? "EUR",
+          remotePreference: p.remotePreference ?? "",
+          preferredContractType: p.preferredContractType ?? "",
+          targetRoles: p.targetRoles ?? [],
+          targetLocations: p.targetLocations ?? [],
+          technicalSkills: p.technicalSkills ?? [],
+          softSkills: p.softSkills ?? [],
+          certifications: p.certifications ?? [],
+          languages: Array.isArray(p.languages) ? p.languages : [],
+          workPermit: p.workPermit ?? "",
+          rightToWork: p.rightToWork ?? "",
+          requiresSponsorship: p.requiresSponsorship ?? false,
+          willingToRelocate: p.willingToRelocate ?? false,
+          professionalSummary: p.professionalSummary ?? "",
+          motivationSummary: p.motivationSummary ?? "",
+          cvCraftInstructions: p.cvCraftInstructions ?? "",
+        }));
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const set = <K extends keyof ProfileData>(key: K, val: ProfileData[K]) =>
     setData((prev) => ({ ...prev, [key]: val }));
@@ -172,9 +338,13 @@ export function ProfileTab() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...data,
-        yearsExperience: data.yearsExperience ? parseInt(data.yearsExperience) : undefined,
-        salaryExpectationMin: data.salaryExpectationMin ? parseInt(data.salaryExpectationMin) : undefined,
-        salaryExpectationMax: data.salaryExpectationMax ? parseInt(data.salaryExpectationMax) : undefined,
+        yearsExperience: numberOrNull(data.yearsExperience),
+        salaryExpectationMin: numberOrNull(data.salaryExpectationMin),
+        salaryExpectationMax: numberOrNull(data.salaryExpectationMax),
+        languages: data.languages.filter((e) => e.language.trim()),
+        preferredContractType: data.preferredContractType,
+        workPermit: data.workPermit,
+        rightToWork: data.rightToWork,
       }),
     });
     if (res.ok) {
@@ -311,20 +481,68 @@ export function ProfileTab() {
               onChange={(e) => set("salaryExpectationMax", e.target.value)} onFocus={focus} onBlur={blur} placeholder="100000" />
           </Field>
           <Field label="Currency">
-            <select className={inputBase} style={inputStyle} value={data.salaryExpectationCurrency}
-              onChange={(e) => set("salaryExpectationCurrency", e.target.value)} onFocus={focus} onBlur={blur}>
-              {CURRENCY_OPTIONS.map((o) => <option key={o}>{o}</option>)}
-            </select>
+            <SelectControl>
+              <select className={inputBase} style={selectStyle} value={data.salaryExpectationCurrency}
+                onChange={(e) => set("salaryExpectationCurrency", e.target.value)} onFocus={focus} onBlur={blur}>
+                {CURRENCY_OPTIONS.map((o) => <option key={o}>{o}</option>)}
+              </select>
+            </SelectControl>
           </Field>
         </div>
-        <div className="mt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
           <Field label="Remote preference">
-            <select className={inputBase} style={inputStyle} value={data.remotePreference}
-              onChange={(e) => set("remotePreference", e.target.value)} onFocus={focus} onBlur={blur}>
-              <option value="">Not set</option>
-              {REMOTE_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-            </select>
+            <SelectControl>
+              <select className={inputBase} style={selectStyle} value={data.remotePreference}
+                onChange={(e) => set("remotePreference", e.target.value)} onFocus={focus} onBlur={blur}>
+                <option value="">Not set</option>
+                {REMOTE_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </SelectControl>
           </Field>
+          <Field label="Contract preference">
+            <SelectControl>
+              <select className={inputBase} style={selectStyle} value={data.preferredContractType}
+                onChange={(e) => set("preferredContractType", e.target.value)} onFocus={focus} onBlur={blur}>
+                {CONTRACT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </SelectControl>
+          </Field>
+        </div>
+      </section>
+
+      {/* Work Authorization */}
+      <section>
+        <p className="text-xs font-mono uppercase tracking-widest mb-4 pb-2 border-b-2" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>
+          Work Authorization
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="Work permit / visa status">
+            <input className={inputBase} style={inputStyle} value={data.workPermit}
+              onChange={(e) => set("workPermit", e.target.value)} onFocus={focus} onBlur={blur}
+              placeholder="EU Blue Card, German work permit..." />
+          </Field>
+          <Field label="Right to work">
+            <input className={inputBase} style={inputStyle} value={data.rightToWork}
+              onChange={(e) => set("rightToWork", e.target.value)} onFocus={focus} onBlur={blur}
+              placeholder="Right to work in Germany, EU/EEA..." />
+          </Field>
+        </div>
+        <p className="text-xs font-mono mt-1 mb-4" style={{ color: "var(--muted)" }}>
+          Keywords like &quot;EU citizen&quot;, &quot;work permit&quot;, &quot;Blue Card&quot; are used by the scoring engine.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <CheckboxField
+            label="I require visa sponsorship"
+            checked={data.requiresSponsorship}
+            onChange={(v) => set("requiresSponsorship", v)}
+            hint="Jobs without sponsorship will receive lower match scores."
+          />
+          <CheckboxField
+            label="Willing to relocate"
+            checked={data.willingToRelocate}
+            onChange={(v) => set("willingToRelocate", v)}
+            hint="Reduces penalty for onsite jobs outside your location."
+          />
         </div>
       </section>
 
@@ -336,9 +554,36 @@ export function ProfileTab() {
         <div className="space-y-4">
           <TagInput label="Target Roles" values={data.targetRoles} onChange={(v) => set("targetRoles", v)}
             placeholder="Backend Engineer, AI Product Manager..." />
+          <TagInput label="Target Locations" values={data.targetLocations} onChange={(v) => set("targetLocations", v)}
+            placeholder="Berlin, Munich, Hamburg, Remote..." />
           <TagInput label="Technical Skills" values={data.technicalSkills} onChange={(v) => set("technicalSkills", v)}
             placeholder="TypeScript, Python, React..." />
+          <TagInput label="Soft Skills" values={data.softSkills} onChange={(v) => set("softSkills", v)}
+            placeholder="Leadership, Communication, Problem Solving..." />
         </div>
+      </section>
+
+      {/* Certifications */}
+      <section>
+        <p className="text-xs font-mono uppercase tracking-widest mb-4 pb-2 border-b-2" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>
+          Certifications
+        </p>
+        <TagInput label="Certifications" values={data.certifications} onChange={(v) => set("certifications", v)}
+          placeholder="AWS Solutions Architect, Scrum Master, PMP..." />
+        <p className="text-xs font-mono mt-1" style={{ color: "var(--muted)" }}>
+          Canonical names are matched automatically (e.g. AWS SAA = AWS Solutions Architect)
+        </p>
+      </section>
+
+      {/* Languages */}
+      <section>
+        <p className="text-xs font-mono uppercase tracking-widest mb-4 pb-2 border-b-2" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>
+          Languages
+        </p>
+        <LanguageRepeater values={data.languages} onChange={(v) => set("languages", v)} />
+        <p className="text-xs font-mono mt-2" style={{ color: "var(--muted)" }}>
+          Language names are normalized automatically (e.g. Deutsch → German). CEFR levels are used for precise matching.
+        </p>
       </section>
 
       {/* Summary */}

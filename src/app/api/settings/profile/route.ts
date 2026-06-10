@@ -40,10 +40,10 @@ export async function PATCH(req: NextRequest) {
     websiteUrl?: string;
     currentRole?: string;
     currentCompany?: string;
-    yearsExperience?: number;
+    yearsExperience?: number | null;
     noticePeriod?: string;
-    salaryExpectationMin?: number;
-    salaryExpectationMax?: number;
+    salaryExpectationMin?: number | null;
+    salaryExpectationMax?: number | null;
     salaryExpectationCurrency?: string;
     remotePreference?: string;
     targetRoles?: string[];
@@ -55,6 +55,13 @@ export async function PATCH(req: NextRequest) {
     professionalSummary?: string;
     motivationSummary?: string;
     cvCraftInstructions?: string;
+    certifications?: string[];
+    targetLocations?: string[];
+    preferredContractType?: string;
+    workPermit?: string;
+    rightToWork?: string;
+    requiresSponsorship?: boolean;
+    willingToRelocate?: boolean;
   };
 
   try {
@@ -98,6 +105,13 @@ export async function PATCH(req: NextRequest) {
     if (body.professionalSummary !== undefined) dbUpdate.professionalSummary = body.professionalSummary;
     if (body.motivationSummary      !== undefined) dbUpdate.motivationSummary      = body.motivationSummary;
     if (body.cvCraftInstructions   !== undefined) dbUpdate.cvCraftInstructions   = body.cvCraftInstructions || null;
+    if (body.certifications !== undefined) dbUpdate.certifications = body.certifications;
+    if (body.targetLocations !== undefined) dbUpdate.targetLocations = body.targetLocations;
+    if (body.preferredContractType !== undefined) dbUpdate.preferredContractType = body.preferredContractType || null;
+    if (body.workPermit !== undefined) dbUpdate.workPermit = body.workPermit || null;
+    if (body.rightToWork !== undefined) dbUpdate.rightToWork = body.rightToWork || null;
+    if (body.requiresSponsorship !== undefined) dbUpdate.requiresSponsorship = body.requiresSponsorship;
+    if (body.willingToRelocate !== undefined) dbUpdate.willingToRelocate = body.willingToRelocate;
 
     const profile = await prisma.profile.upsert({
       where: { userId },

@@ -9,10 +9,10 @@ import { SystemTab } from "./SystemTab";
 
 const TABS = [
   { id: "profile", label: "Profile" },
-  { id: "cv",      label: "CV Editor" },
+  { id: "cv", label: "CV Editor" },
   { id: "portals", label: "Portals" },
   { id: "api-key", label: "API Key" },
-  { id: "system",  label: "System" },
+  { id: "system", label: "System" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -33,11 +33,12 @@ export function SettingsClient({ defaultTab = "profile" }: { defaultTab?: TabId 
               style={{
                 padding: "10px 16px",
                 fontSize: 13, fontWeight: isActive ? 600 : 400,
-                borderBottom: `2px solid ${isActive ? "var(--accent)" : "transparent"}`,
                 marginBottom: -1,
                 color: isActive ? "var(--accent)" : "var(--muted)",
                 background: "transparent",
-                border: "none",
+                borderTop: "none",
+                borderLeft: "none",
+                borderRight: "none",
                 borderBottomStyle: "solid",
                 borderBottomWidth: 2,
                 borderBottomColor: isActive ? "var(--accent)" : "transparent",
@@ -53,10 +54,11 @@ export function SettingsClient({ defaultTab = "profile" }: { defaultTab?: TabId 
 
       {/* Tab content */}
       {active === "profile" && <ProfileTab />}
-      {active === "cv"      && <CvEditorTab />}
+      {active === "cv" && <CvEditorTab />}
       {active === "portals" && <PortalsTab />}
       {active === "api-key" && <ApiKeyTab />}
-      {active === "system"  && <SystemTab />}
+      {active === "system" && <SystemTab />}
     </div>
+
   );
 }

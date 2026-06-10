@@ -106,7 +106,30 @@ function mentionsNoSponsorship(requirements: JobRequirements) {
 function requiresWorkAuthorization(requirements: JobRequirements) {
   const text = jobHardText(requirements);
   return requirements.workAuthorization.length > 0 ||
-    /\b(?:work authorization|right to work|work permit|arbeitserlaubnis|visa|no sponsorship|no visa sponsorship|residence permit)\b/.test(text);
+    /\b(?:work authorization|right to work|work permit|arbeitserlaubnis|visa|no sponsorship|no visa sponsorship|residence permit|citizenship|citizen|clearance)\b/.test(text);
+}
+
+function requiresUsCitizenship(requirements: JobRequirements) {
+  const text = jobHardText(requirements);
+  return /\b(?:u\.?s\.?|us|united states|american)\s+citizenship\b/.test(text) ||
+    /\bcitizenship\b/.test(text) && /\b(?:dod|secret|security|government)\s+(?:clearance|screening)\b/.test(text);
+}
+
+function requiresUsWorkAuthorization(requirements: JobRequirements) {
+  const text = jobHardText(requirements);
+  return /\b(?:u\.?s\.?|us|united states|american)\b/.test(text) &&
+    /\b(?:work authorization|right to work|work permit|authorized to work|authorised to work|citizenship|clearance|security screening)\b/.test(text);
+}
+
+function hasConfirmedUsCitizenship(profileText: string) {
+  return /\b(?:u\.?s\.?|us|united states|american)\s+(?:citizen|citizenship)\b/.test(profileText) ||
+    /\b(?:citizen|citizenship)\b/.test(profileText) && /\b(?:u\.?s\.?|us|united states|american)\b/.test(profileText);
+}
+
+function hasConfirmedUsWorkAuthorization(profileText: string) {
+  return hasConfirmedUsCitizenship(profileText) ||
+    /\b(?:u\.?s\.?|us|united states|american)\b/.test(profileText) &&
+    /\b(?:work permit|right to work|authorized|authorised|work authorization)\b/.test(profileText);
 }
 
 function hasConfirmedWorkAuthorization(profile: UserScoringProfile, requirements: JobRequirements) {
@@ -117,6 +140,13 @@ function hasConfirmedWorkAuthorization(profile: UserScoringProfile, requirements
   if (!profileText) return false;
 
   const requirementText = jobHardText(requirements);
+  if (requiresUsCitizenship(requirements)) {
+    return hasConfirmedUsCitizenship(profileText);
+  }
+  if (requiresUsWorkAuthorization(requirements)) {
+    return hasConfirmedUsWorkAuthorization(profileText);
+  }
+
   if (/\bgermany|deutschland|german\b/.test(requirementText)) {
     return /\bgermany|deutschland|eu|european union|blue card|permanent|citizen|citizenship|work permit|right to work\b/.test(profileText);
   }
@@ -142,6 +172,26 @@ export function evaluateWorkAuthorizationGate(profile: UserScoringProfile, requi
 
   if (hasConfirmedWorkAuthorization(profile, requirements)) {
     gates.push(passedGate("work_authorization", "Work authorization requirement is confirmed in your profile."));
+    return gates;
+  }
+
+  if (requiresUsCitizenship(requirements)) {
+    gates.push(failedGate(
+      "work_authorization",
+      "blocker",
+      45,
+      "U.S. citizenship is required, but your saved profile does not confirm it."
+    ));
+    return gates;
+  }
+
+  if (requiresUsWorkAuthorization(requirements)) {
+    gates.push(failedGate(
+      "work_authorization",
+      "blocker",
+      50,
+      "U.S. work authorization is required, but your saved profile does not confirm it."
+    ));
     return gates;
   }
 
@@ -197,11 +247,9 @@ export function evaluateLocationGate(profile: UserScoringProfile, requirements: 
 
   if (requirements.remotePolicy === "onsite") {
     if (profile.willingToRelocate) {
-      return [failedGate(
+      return [passedGate(
         "location",
-        "minor",
-        82,
-        `This onsite role is in ${primaryLocation}; your profile indicates relocation willingness.`
+        `This onsite role requires relocation to ${primaryLocation}; your profile indicates relocation willingness.`
       )];
     }
     return [failedGate(
@@ -214,10 +262,8 @@ export function evaluateLocationGate(profile: UserScoringProfile, requirements: 
 
   if (requirements.remotePolicy === "hybrid" && mandatoryLocation) {
     if (profile.willingToRelocate) {
-      return [failedGate(
+      return [passedGate(
         "location",
-        "minor",
-        82,
         `This hybrid role requires onsite availability in ${primaryLocation}; your profile indicates relocation willingness.`
       )];
     }
@@ -231,10 +277,8 @@ export function evaluateLocationGate(profile: UserScoringProfile, requirements: 
 
   if (mandatoryLocation && !countryMatch) {
     if (profile.willingToRelocate) {
-      return [failedGate(
+      return [passedGate(
         "location",
-        "minor",
-        82,
         `This role requires being based in ${primaryLocation}; your profile indicates relocation willingness.`
       )];
     }

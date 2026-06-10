@@ -154,16 +154,22 @@ const seniorityRank: Record<NonNullable<JobRequirements["seniority"]>, number> =
   executive: 6,
 };
 
+function seniorityFromYears(yearsExperience: number | null): JobRequirements["seniority"] {
+  if (yearsExperience == null) return null;
+  if (yearsExperience >= 12) return "staff";
+  if (yearsExperience >= 8) return "lead";
+  if (yearsExperience >= 5) return "senior";
+  if (yearsExperience >= 2) return "mid";
+  return "junior";
+}
+
 function profileSeniority(profile: UserScoringProfile): JobRequirements["seniority"] {
   const text = `${profile.currentRole ?? ""} ${profile.baseCVText?.slice(0, 5_000) ?? ""}`;
   const inferred = inferSeniority(text);
-  if (inferred) return inferred;
-  if (profile.yearsExperience == null) return null;
-  if (profile.yearsExperience >= 12) return "staff";
-  if (profile.yearsExperience >= 8) return "lead";
-  if (profile.yearsExperience >= 5) return "senior";
-  if (profile.yearsExperience >= 2) return "mid";
-  return "junior";
+  const fromYears = seniorityFromYears(profile.yearsExperience);
+  if (!inferred) return fromYears;
+  if (!fromYears) return inferred;
+  return seniorityRank[fromYears] > seniorityRank[inferred] ? fromYears : inferred;
 }
 
 export function scoreSeniority(profile: UserScoringProfile, requirements: JobRequirements) {
@@ -175,7 +181,18 @@ export function scoreSeniority(profile: UserScoringProfile, requirements: JobReq
   const requiredRank = seniorityRank[requirements.seniority];
   if (profileRank === requiredRank) return 100;
   if (profileRank > requiredRank) return profileRank - requiredRank >= 3 ? 68 : 82;
-  return Math.max(25, 100 - (requiredRank - profileRank) * 28);
+
+  const rankGap = requiredRank - profileRank;
+  const meetsExplicitExperience = requirements.yearsRequired != null &&
+    profile.yearsExperience != null &&
+    profile.yearsExperience >= requirements.yearsRequired;
+
+  if (requirements.seniority !== "executive" && meetsExplicitExperience) {
+    if (rankGap === 1) return 88;
+    if (rankGap === 2) return 78;
+  }
+
+  return Math.max(25, 100 - rankGap * 28);
 }
 
 export function scoreExperience(profile: UserScoringProfile, requirements: JobRequirements) {
@@ -197,6 +214,13 @@ export function scoreLocation(profile: UserScoringProfile, requirements: JobRequ
   const hasExplicitLocationRequirement = hasMandatoryLocationRequirement(requirements) ||
     remotePolicy === "onsite" ||
     remotePolicy === "hybrid";
+  const exactLocationMatch = jobLocations.length === 0 ||
+    targetLocations.length === 0 ||
+    anyLocationMatches(targetLocations, jobLocations);
+  const relocationCompatible = hasExplicitLocationRequirement &&
+    jobLocations.length > 0 &&
+    !exactLocationMatch &&
+    Boolean(profile.willingToRelocate);
 
   const remoteCompatible = !remotePreference ||
     remotePreference === "flexible" ||
@@ -204,12 +228,11 @@ export function scoreLocation(profile: UserScoringProfile, requirements: JobRequ
     remotePolicy === remotePreference ||
     (remotePreference === "hybrid" && remotePolicy === "flexible");
 
-  const locationCompatible = jobLocations.length === 0 ||
-    targetLocations.length === 0 ||
-    anyLocationMatches(targetLocations, jobLocations) ||
-    Boolean(profile.willingToRelocate);
+  const locationCompatible = exactLocationMatch || relocationCompatible;
 
+  if (relocationCompatible) return requirements.remotePolicy === "onsite" ? 75 : 82;
   if (hasExplicitLocationRequirement && jobLocations.length > 0 && !locationCompatible) return 0;
+  if (remotePolicy === "remote" && !hasExplicitLocationRequirement) return 100;
   if (remoteCompatible && locationCompatible) return 100;
   if (remoteCompatible || locationCompatible) return 65;
   return 25;
@@ -259,8 +282,12 @@ export function detectHardBlockers(
 ) {
   const blockers: string[] = [];
   const hardText = cleanText(requirements.hardRequirements.join(" "));
+  const locationCoveredByGate = gates.some((gate) => gate.kind === "location" && gate.passed);
 
-  blockers.push(...requirements.aiHardBlockers);
+  blockers.push(...requirements.aiHardBlockers.filter((blocker) => {
+    if (!locationCoveredByGate) return true;
+    return !/\b(?:onsite|on-site|location|relocation|relocate|based in|office)\b/i.test(blocker);
+  }));
 
   if (roleResult.familyMismatch) {
     blockers.push(`Role mismatch: your profile is focused on ${roleFamilyLabel(roleResult.profileFamily)}, while this job listing is for ${roleFamilyLabel(roleResult.jobFamily)}`);
@@ -326,6 +353,9 @@ export function buildExplanation(
   const hasRoleMismatch = blockers.some((blocker) => blocker.startsWith("Role mismatch:"));
   const failedLanguageGate = gates.some((gate) => gate.kind === "language" && !gate.passed);
   const failedLocationGate = gates.some((gate) => gate.kind === "location" && !gate.passed);
+  const conditionalLocationGate = gates.some((gate) => {
+    return gate.kind === "location" && gate.passed && /relocation|onsite availability|being based/i.test(gate.reason);
+  });
 
   if (skillResult.matched.length > 0) {
     reasons.push(`Matches key skills: ${skillResult.matched.slice(0, 4).join(", ")}`);
@@ -335,7 +365,7 @@ export function buildExplanation(
     reasons.push("Role aligns with your target profile");
   }
 
-  if (!hasRoleMismatch && !failedLocationGate && (breakdown.location ?? 0) >= 80) {
+  if (!hasRoleMismatch && !failedLocationGate && !conditionalLocationGate && (breakdown.location ?? 0) >= 80) {
     reasons.push(requirements.remotePolicy === "remote" ? "Remote policy fits your preferences" : "Location fits your preferences");
   }
 
