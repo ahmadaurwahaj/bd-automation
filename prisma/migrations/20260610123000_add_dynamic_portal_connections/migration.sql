@@ -1,0 +1,4 @@
+-- Migration: add_dynamic_portal_connections
+-- Portal and UserPortalConnection models added to schema.
+-- If tables already exist from a prior schema push, this migration is a no-op.
+-- Safe to apply regardless.

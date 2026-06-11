@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { X, Send, AlertTriangle, ImageOff, Loader2 } from "lucide-react";
-import { CountdownBar } from "./CountdownBar";
 import { FieldSummaryList } from "./FieldSummaryList";
 
 interface FieldEntry {
@@ -12,18 +12,18 @@ interface FieldEntry {
 }
 
 interface ConfirmationModalProps {
-  jobId: string;
-  sessionId: string;
+  applicationId: string;
+  automationSessionId: string;
   screenshot: string | null;
   fieldSummary: FieldEntry[];
   warnings: string[];
-  onConfirmed: (confirmationRef?: string) => void;
+  onConfirmed: () => void;
   onCancelled: () => void;
 }
 
 export function ConfirmationModal({
-  jobId,
-  sessionId,
+  applicationId,
+  automationSessionId,
   screenshot,
   fieldSummary,
   warnings,
@@ -33,36 +33,33 @@ export function ConfirmationModal({
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [countdownPaused, setCountdownPaused] = useState(false);
 
   async function handleConfirm() {
-    setCountdownPaused(true);
     setSubmitting(true);
     setError(null);
     try {
       const res = await fetch("/api/apply/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, jobId }),
+        body: JSON.stringify({ applicationId, automationSessionId }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Submit failed");
-      onConfirmed(data.confirmationRef);
-    } catch (e: any) {
-      setError(e.message);
+      // Submit is async — parent polls for SUBMITTED state
+      onConfirmed();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Submit failed");
       setSubmitting(false);
-      setCountdownPaused(false);
     }
   }
 
   async function handleCancel() {
-    setCountdownPaused(true);
     setCancelling(true);
     try {
       await fetch("/api/apply/cancel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, jobId }),
+        body: JSON.stringify({ applicationId, automationSessionId }),
       });
     } finally {
       setCancelling(false);
@@ -105,11 +102,14 @@ export function ConfirmationModal({
               Form Preview
             </p>
             {screenshot ? (
-              <img
+              <Image
                 src={`data:image/png;base64,${screenshot}`}
                 alt="Form screenshot"
+                width={900}
+                height={600}
+                unoptimized
                 className="w-full border-2 object-cover"
-                style={{ borderColor: "var(--border)", maxHeight: 300 }}
+                style={{ borderColor: "var(--border)", maxHeight: 300, height: "auto" }}
               />
             ) : (
               <div
@@ -152,10 +152,6 @@ export function ConfirmationModal({
             </p>
           )}
 
-          {/* Countdown */}
-          {!submitting && !error && (
-            <CountdownBar seconds={30} paused={countdownPaused} onComplete={handleConfirm} />
-          )}
         </div>
 
         {/* Actions */}

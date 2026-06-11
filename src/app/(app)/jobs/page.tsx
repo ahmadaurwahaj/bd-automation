@@ -41,12 +41,20 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       applicationUrl: true,
       companyType: true,
       isShortlisted: true,
+      cvs: {
+        select: { id: true },
+        where: { isBase: false },
+        take: 1,
+      },
     },
   });
 
   return (
     <div style={{ display: "flex", flex: 1, overflow: "hidden", height: "100%" }}>
-      <JobsSplitPane jobs={jobs} selectedJobId={jobId ?? null} />
+      <JobsSplitPane
+        jobs={jobs.map((j) => ({ ...j, hasTailoredCV: j.cvs.length > 0 }))}
+        selectedJobId={jobId ?? null}
+      />
     </div>
   );
 }

@@ -164,27 +164,45 @@ export function CVPageClient({
             <span style={{ border: "1px solid var(--border)", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 500, color: "var(--muted)" }}>
               Read-only · Applied
             </span>
-          ) : crafting ? (
-            <button
-              onClick={handleStop}
-              className="flex items-center gap-2 transition-colors"
-              style={{ border: "1px solid var(--border)", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 600, color: "var(--muted)" }}
-              onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--negative)"; e.currentTarget.style.color = "var(--negative)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--muted)"; }}
-            >
-              <Loader2 size={14} className="animate-spin" /> Stop
-            </button>
           ) : (
             <button
               id="craft-cv-btn"
-              onClick={handleCraft}
+              onClick={crafting ? handleStop : handleCraft}
               className="flex items-center gap-2 transition-colors"
-              style={{ background: "var(--accent)", color: "var(--accent-fg)", borderRadius: 8, border: "none", padding: "9px 20px", fontSize: 13, fontWeight: 600, cursor: "pointer", boxShadow: "0 2px 8px rgba(27,74,92,0.25)" }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--accent-hover)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "var(--accent)"; }}
+              style={{
+                background: crafting ? "transparent" : "var(--accent)",
+                color: crafting ? "var(--muted)" : "var(--accent-fg)",
+                borderRadius: 8,
+                border: crafting ? "1px solid var(--border)" : "none",
+                padding: crafting ? "9px 16px" : "9px 20px",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: "pointer",
+                boxShadow: crafting ? "none" : "0 2px 8px rgba(27,74,92,0.25)",
+              }}
+              onMouseEnter={(e) => {
+                if (crafting) {
+                  e.currentTarget.style.borderColor = "var(--negative)";
+                  e.currentTarget.style.color = "var(--negative)";
+                } else {
+                  e.currentTarget.style.background = "var(--accent-hover)";
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (crafting) {
+                  e.currentTarget.style.borderColor = "var(--border)";
+                  e.currentTarget.style.color = "var(--muted)";
+                } else {
+                  e.currentTarget.style.background = "var(--accent)";
+                }
+              }}
             >
-              <Sparkles size={14} />
-              {streamText ? "Re-craft" : "Craft CV"}
+              {crafting ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Sparkles size={14} />
+              )}
+              <span>{crafting ? "Stop" : streamText ? "Re-craft" : "Craft CV"}</span>
             </button>
           )}
 

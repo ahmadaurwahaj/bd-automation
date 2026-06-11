@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { MatchRing } from "@/components/shared/MatchRing";
 import { JobImportPanel } from "@/components/jobs/JobImportPanel";
 import { FileText, Star, Trash2 } from "lucide-react";
+import { ApplyButton } from "@/components/apply/ApplyButton";
 
 /* ── Tokens ── */
 const BG     = "#F4F0E8";
@@ -75,6 +76,7 @@ export interface JobItem {
   applicationUrl: string;
   companyType: string | null;
   isShortlisted?: boolean;
+  hasTailoredCV?: boolean;
 }
 
 interface JobMatchBreakdown {
@@ -488,22 +490,28 @@ export function JobsSplitPane({ jobs, selectedJobId }: { jobs: JobItem[]; select
                 <FileText size={15} />
                 Craft CV →
               </Link>
+              <ApplyButton
+                jobId={sel.id}
+                hasTailoredCV={sel.hasTailoredCV ?? false}
+                jobStatus={sel.status}
+              />
               {sel.applicationUrl && (
-                <Link
+                <a
                   href={sel.applicationUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
-                    padding: "10px 24px", borderRadius: 8, border: "none", cursor: "pointer",
-                    background: RUST, color: "white", fontSize: 13.5, fontWeight: 600,
-                    textDecoration: "none", display: "inline-flex", alignItems: "center",
-                    boxShadow: "0 2px 8px rgba(191,91,39,0.28)", transition: "background 0.15s",
+                    padding: "10px 16px", borderRadius: 8, cursor: "pointer",
+                    border: `1px solid ${BDR}`, background: "transparent",
+                    color: MUT, fontSize: 13, fontWeight: 500,
+                    textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6,
+                    transition: "all 0.15s",
                   }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = "#A84F22"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = RUST; }}
+                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = TEAL; e.currentTarget.style.color = TEAL; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.borderColor = BDR; e.currentTarget.style.color = MUT; }}
                 >
-                  Apply Now
-                </Link>
+                  View Posting ↗
+                </a>
               )}
             </div>
           </div>

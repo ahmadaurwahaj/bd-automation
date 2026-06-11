@@ -1,66 +1,65 @@
+// src/app/api/apply/submit/route.ts
+// Verifies consent and enqueues the submit Inngest job.
+
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { submitApplication } from "@/lib/stagehand/submit";
-
-export const maxDuration = 60;
+import { inngest } from "@/lib/inngest/client";
 
 export async function POST(req: Request) {
   const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.user?.id)
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const userId = session.user.id;
   const body = await req.json().catch(() => ({}));
-  const { sessionId, jobId } = body as { sessionId: string; jobId: string };
+  const { applicationId, automationSessionId } = body as {
+    applicationId?: string;
+    automationSessionId?: string;
+  };
 
-  if (!sessionId || !jobId) return NextResponse.json({ error: "sessionId and jobId required" }, { status: 400 });
-
-  const job = await prisma.job.findUnique({ where: { id: jobId, userId } });
-  if (!job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
-
-  const application = await prisma.application.findUnique({ where: { jobId } });
-  if (!application) return NextResponse.json({ error: "Application not found" }, { status: 404 });
-
-  const result = await submitApplication(sessionId);
-
-  if (result.success) {
-    // Update job + application status
-    await Promise.all([
-      prisma.job.update({ where: { id: jobId }, data: { status: "APPLIED", appliedAt: new Date() } }),
-      prisma.application.update({
-        where: { id: application.id },
-        data: {
-          status: "SUBMITTED",
-          confirmationRef: result.confirmationRef,
-          submittedAt: new Date(),
-          stagehandSessionId: null,
-        },
-      }),
-      // Auto-create follow-up
-      prisma.followUp.upsert({
-        where: { id: `fu_${jobId}` },
-        create: {
-          id: `fu_${jobId}`,
-          userId,
-          jobId,
-          dueDate: new Date(Date.now() + (job.followUpDays ?? 7) * 24 * 60 * 60 * 1000),
-          type: "EMAIL",
-          status: "PENDING",
-        },
-        update: {},
-      }),
-    ]);
-  } else {
-    await prisma.application.update({
-      where: { id: application.id },
-      data: { status: "FAILED", errorMessage: result.errorMessage },
-    });
-    await prisma.job.update({ where: { id: jobId }, data: { status: "CV_READY" } });
+  if (!applicationId || !automationSessionId) {
+    return NextResponse.json(
+      { error: "applicationId and automationSessionId required" },
+      { status: 400 }
+    );
   }
 
-  return NextResponse.json({
-    success: result.success,
-    confirmationRef: result.confirmationRef,
-    errorMessage: result.errorMessage,
+  // 1. Ownership check
+  const application = await prisma.application.findUnique({
+    where: { id: applicationId },
+    select: { userId: true, status: true, jobId: true },
   });
+
+  if (!application || application.userId !== userId) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  // 2. Verify status allows submission
+  const allowedStatuses = ["READY_FOR_REVIEW", "EXPIRED"] as const;
+  if (!allowedStatuses.includes(application.status as typeof allowedStatuses[number])) {
+    return NextResponse.json(
+      { error: "Application is not ready for submission", status: application.status },
+      { status: 409 }
+    );
+  }
+
+  // 3. Record user consent (required before submit job will execute)
+  await prisma.application.update({
+    where: { id: applicationId },
+    data: { consentConfirmedAt: new Date() },
+  });
+
+  // 4. Enqueue submit job
+  await inngest.send({
+    name: "apply/submit",
+    data: {
+      applicationId,
+      automationSessionId,
+      userId,
+      jobId: application.jobId,
+    },
+  });
+
+  return NextResponse.json({ status: "SUBMITTING" });
 }

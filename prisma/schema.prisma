@@ -23,12 +23,14 @@ model User {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  profile         Profile?
-  cvs             CV[]
-  jobs            Job[]
-  contacts        Contact[]
-  followUps       FollowUp[]
-  claudeJobs      ClaudeJob[]
+  profile              Profile?
+  cvs                  CV[]
+  jobs                 Job[]
+  contacts             Contact[]
+  followUps            FollowUp[]
+  claudeJobs           ClaudeJob[]
+  portalConnections    UserPortalConnection[]
+  automationSessions   ApplicationAutomationSession[]
 }
 
 // ─────────────────────────────────────────
@@ -258,35 +260,36 @@ model CV {
 // ─────────────────────────────────────────
 
 model Application {
-  id                  String      @id @default(cuid())
-  userId              String
-  jobId               String
-  job                 Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  cvId                String?
-  cv                  CV?         @relation(fields: [cvId], references: [id], onDelete: SetNull)
+  id                     String      @id @default(cuid())
+  userId                 String
+  jobId                  String
+  job                    Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  cvId                   String?
+  cv                     CV?         @relation(fields: [cvId], references: [id], onDelete: SetNull)
 
   // Cover letter
-  coverLetterText     String?     @db.Text
-  coverLetterUrl      String?
+  coverLetterText        String?     @db.Text
+  coverLetterUrl         String?
 
   // Auto-apply result
-  status              AppStatus   @default(DRAFT)
-  portalType          String?     // stepstone, xing, greenhouse, lever, workday, other
-  formScreenshot      String?     // path to screenshot file
-  formFieldsSummary   Json?
-  // [{
-  //   label: string
-  //   value: string
-  //   status: filled | warning | skipped
-  // }]
-  formWarnings        String[]
-  stagehandSessionId  String?     // kept open until user confirms
-  confirmationRef     String?
-  errorMessage        String?
+  status                 AppStatus   @default(DRAFT)
+  portalType             String?     // greenhouse, lever, workday, stepstone, xing, generic
+  resolvedApplicationUrl String?     // final form URL after following apply CTAs
+  formScreenshot         String?     // base64 PNG or storage path
+  formFieldsSummary      Json?
+  // [{ label: string, value: string, status: "filled"|"warning"|"skipped" }]
+  formWarnings           String[]
+  stagehandSessionId     String?     // legacy — use automationSessions relation
+  confirmationRef        String?
+  errorMessage           String?
+  consentConfirmedAt     DateTime?   // must be set before submit job will execute
+  lastPreparedAt         DateTime?
 
-  submittedAt         DateTime?
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
+  submittedAt            DateTime?
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+
+  automationSessions     ApplicationAutomationSession[]
 
   @@unique([jobId])   // one application per job
 }
@@ -385,9 +388,27 @@ enum JobStatus {
 
 enum AppStatus {
   DRAFT
-  PENDING_CONFIRMATION
+  PREPARING
+  NEEDS_PORTAL_CONNECTION
+  NEEDS_USER_INPUT
+  READY_FOR_REVIEW
+  SUBMITTING
   SUBMITTED
   FAILED
+  CANCELLED
+  EXPIRED
+}
+
+enum AutomationSessionStatus {
+  STARTING
+  RUNNING
+  NEEDS_USER_INPUT
+  READY_FOR_REVIEW
+  SUBMITTING
+  SUBMITTED
+  FAILED
+  CANCELLED
+  EXPIRED
 }
 
 enum FollowUpType {
@@ -406,4 +427,94 @@ enum ClaudeStatus {
   RUNNING
   DONE
   ERROR
+}
+
+// ─────────────────────────────────────────
+// PORTAL CONNECTIONS
+// ─────────────────────────────────────────
+
+model Portal {
+  id             String                 @id @default(cuid())
+  name           String                 // e.g. "StepStone", "Xing", "Greenhouse"
+  slug           String                 @unique // e.g. "stepstone", "greenhouse"
+  domainPatterns String[]               // e.g. ["stepstone.de", "greenhouse.io"]
+  authStrategy   PortalAuthStrategy
+  isActive       Boolean                @default(true)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  connections    UserPortalConnection[]
+}
+
+enum PortalAuthStrategy {
+  NONE
+  PASSWORD
+  SESSION_COOKIE
+  OAUTH
+}
+
+model UserPortalConnection {
+  id             String                 @id @default(cuid())
+  userId         String
+  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  portalId       String
+  portal         Portal                 @relation(fields: [portalId], references: [id], onDelete: Cascade)
+  status         PortalConnectionStatus @default(DISCONNECTED)
+  credentialsEnc String?                @db.Text  // AES-256-GCM encrypted JSON
+  lastVerifiedAt DateTime?
+  lastError      String?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@unique([userId, portalId])
+}
+
+enum PortalConnectionStatus {
+  CONNECTED
+  NEEDS_REAUTH
+  FAILED
+  DISCONNECTED
+}
+
+// ─────────────────────────────────────────
+// AUTOMATION SESSION & AUDIT
+// ─────────────────────────────────────────
+
+model ApplicationAutomationSession {
+  id                   String                  @id @default(cuid())
+  userId               String
+  user                 User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applicationId        String
+  application          Application             @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  status               AutomationSessionStatus @default(STARTING)
+  provider             String                  @default("browserbase")
+  browserbaseSessionId String?
+  liveSessionUrl       String?
+  resolvedUrl          String?
+  currentStep          String?
+  lastErrorCode        String?
+  lastErrorMessage     String?
+  expiresAt            DateTime
+  lastHeartbeatAt      DateTime?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  @@index([userId])
+  @@index([applicationId])
+  @@index([status])
+  @@index([expiresAt])
+}
+
+model ApplicationAuditEvent {
+  id            String   @id @default(cuid())
+  userId        String
+  applicationId String
+  type          String
+  message       String?
+  metadata      Json?
+  createdAt     DateTime @default(now())
+
+  @@index([userId])
+  @@index([applicationId])
+  @@index([type])
 }

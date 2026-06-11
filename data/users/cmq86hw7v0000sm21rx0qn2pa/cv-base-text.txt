@@ -1,0 +1,49 @@
+Ahmad Wahaj Raza
+Senior Full Stack Engineer
+ahmadaurwahaj@gmail.com   |   +49 155 65198323   |   Hildesheim, Germany
+linkedin.com/in/ahmadaurwahaj   |   github.com/ahmadaurwahaj   |   ahmadwahaj.com
+PROFESSIONAL SUMMARY
+Senior Software Engineer with 6+ years of experience building and scaling AI-powered platforms, SaaS systems, and
+distributed microservices architectures. Applying for the Applied AI Engineer role at MAIA, bringing hands-on
+experience integrating AI/LLM capabilities into production-grade NestJS and Next.js systems, deploying scalable
+infrastructure on AWS/GCP, and delivering measurable performance improvements including 78% crash reduction
+and 40% processing gains. Currently based in Germany (Hildesheim), open to relocation to Leipzig. Looking forward
+to it.
+EXPERIENCE
+Senior Software Engineer2024 - 2025
+Turing, US Remote
+-Architected scalable NestJS + Next.js systems for AI-powered platforms, integrating AI-driven features into
+production microservices.
+-Reduced production crashes by 78% through systematic refactoring of unstable service communication layers,
+improving system reliability for AI workloads.
+-Integrated Playwright & Jest automated testing pipelines, enforcing quality gates and improving release stability for
+ML-integrated services.
+-Improved inter-module communication and system resilience, enabling robust orchestration of AI inference and
+data processing components.
+Senior Software Engineer2022 - 2024
+Buggcy, Remote
+-Led a cross-functional engineering team of 7 developers across frontend and backend, driving delivery of
+data-intensive SaaS products.
+-Improved API response time by ~35% via query partitioning and caching strategies using Redis, directly
+enhancing throughput for AI-adjacent data pipelines.
+-Established structured backend architecture standards enabling scalable integration of third-party AI and analytics
+services.
+-Automated database maintenance workflows, reducing operational overhead and freeing engineering capacity for
+feature and model integration work.
+MERN Developer2019 - 2022
+InvoZone, Remote
+-Delivered 10+ SaaS systems across healthcare, automation, and AI domains, gaining broad exposure to applied
+AI product development.
+-Awarded Employee of the Year (2021) in recognition of consistent high-impact engineering contributions.
+-Built scalable real-time communication systems underpinning data-intensive, event-driven applications.
+EDUCATION
+Master of Software Engineering in Software EngineeringOngoing
+University of Hildesheim, Hildesheim, Germany
+SKILLS
+Technical: Node.js, NestJS, Express, React, Next.js, TypeScript, AI Platform Integration, LLM API Integration,
+Microservices Architecture, PostgreSQL, MongoDB, MySQL, SQL Server, WebSockets, Socket.io, AWS, GCP,
+
+Docker, CI/CD, RabbitMQ, Redis, Jest, Mocha, Jasmine, Playwright
+Soft Skills: Team Leadership, Agile Methodologies, Problem Solving
+LANGUAGES
+English (Fluent)
