@@ -2,6 +2,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma";
 import { encryptKey } from "../src/lib/crypto";
+import { DEFAULT_PORTALS } from "../src/lib/apply/portal-connections";
 
 const connectionString = process.env.DATABASE_URL!;
 const adapter = new PrismaPg({ connectionString });
@@ -10,6 +11,27 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   console.log("Cleaning up database...");
   await prisma.user.deleteMany();
+
+  console.log("Seeding default portals...");
+  for (const portal of DEFAULT_PORTALS) {
+    await prisma.portal.upsert({
+      where: { slug: portal.slug },
+      update: {
+        name: portal.name,
+        domainPatterns: portal.domainPatterns,
+        authStrategy: portal.authStrategy,
+        isActive: true,
+        createdByUserId: null,
+      },
+      create: {
+        name: portal.name,
+        slug: portal.slug,
+        domainPatterns: portal.domainPatterns,
+        authStrategy: portal.authStrategy,
+        isActive: true,
+      },
+    });
+  }
 
   console.log("Seeding dev user...");
 

@@ -8,6 +8,12 @@ import { inngest } from "@/lib/inngest/client";
 import { prisma } from "@/lib/db";
 import { createStagehandInstance } from "@/lib/apply/stagehand-client";
 import { detectPortal } from "@/lib/apply/portal-registry";
+import {
+  decryptPortalCredentials,
+  ensureDefaultPortals,
+  findPortalConnectionForUrl,
+} from "@/lib/apply/portal-connections";
+import { loginToPortalIfNeeded } from "@/lib/apply/portal-login";
 import { navigateToApplicationForm } from "@/lib/apply/navigation";
 import { extractFormFields, buildFieldSummary } from "@/lib/apply/form-extraction";
 import { fillForm, uploadCV } from "@/lib/apply/form-fill";
@@ -115,7 +121,7 @@ export const prepareApplicationJob = inngest.createFunction(
       await setStep("Resolving application form");
 
       // 4. Resolve detail page → form URL
-      const resolvedUrl = await navigateToApplicationForm(stagehand);
+      let resolvedUrl = await navigateToApplicationForm(stagehand);
 
       await auditEvent({
         userId,
@@ -145,6 +151,119 @@ export const prepareApplicationJob = inngest.createFunction(
         where: { id: applicationId },
         data: { portalType: portal.id, resolvedApplicationUrl: resolvedUrl },
       });
+
+      await ensureDefaultPortals();
+      const portalConnectionMatch = await findPortalConnectionForUrl(userId, resolvedUrl);
+      const passwordPortal =
+        portalConnectionMatch?.portal.authStrategy === "PASSWORD" ||
+        (!portalConnectionMatch && portal.requiresAuth);
+
+      if (passwordPortal && portalConnectionMatch?.portal) {
+        await setStep("Checking portal login");
+        await auditEvent({
+          userId,
+          applicationId,
+          type: AUDIT.PREPARE_PORTAL_LOGIN_STARTED,
+          metadata: { portalId: portalConnectionMatch.portal.id, slug: portalConnectionMatch.portal.slug },
+        });
+
+        let credentials = null;
+        if (portalConnectionMatch.connection?.credentialsEnc) {
+          try {
+            credentials = decryptPortalCredentials(portalConnectionMatch.connection.credentialsEnc);
+          } catch {
+            throw new ApplyError(
+              "PORTAL_CREDENTIALS_INVALID",
+              "Saved portal credentials could not be decrypted. Re-enter them in Settings → Portals."
+            );
+          }
+        }
+
+        const loginResult = await loginToPortalIfNeeded(stagehand, {
+          portal: portalConnectionMatch.portal,
+          credentials,
+          currentUrl: resolvedUrl,
+        });
+
+        if (loginResult.status === "NEEDS_USER_INPUT") {
+          await auditEvent({
+            userId,
+            applicationId,
+            type: AUDIT.PREPARE_PORTAL_LOGIN_FAILED,
+            message: "Portal verification required",
+            metadata: { portalId: portalConnectionMatch.portal.id },
+          });
+          if (portalConnectionMatch.connection) {
+            await prisma.userPortalConnection.update({
+              where: { id: portalConnectionMatch.connection.id },
+              data: { status: "NEEDS_REAUTH", lastError: loginResult.reason },
+            });
+          }
+          await prisma.applicationAutomationSession.update({
+            where: { id: automationSessionId },
+            data: {
+              status: "NEEDS_USER_INPUT",
+              currentStep: "Waiting for portal verification",
+            },
+          });
+          await prisma.application.update({
+            where: { id: applicationId },
+            data: { status: "NEEDS_USER_INPUT" },
+          });
+          keepStagehandOpen = true;
+          if (isLocalStagehandEnv()) {
+            storeLocalStagehandSession(automationSessionId, stagehand);
+          }
+          return { status: "NEEDS_USER_INPUT", liveSessionUrl };
+        }
+
+        if (loginResult.status === "FAILED") {
+          if (!credentials) {
+            throw new ApplyError(
+              "PORTAL_CONNECTION_REQUIRED",
+              "This portal requires login credentials. Connect it in Settings → Portals."
+            );
+          }
+          await auditEvent({
+            userId,
+            applicationId,
+            type: AUDIT.PREPARE_PORTAL_LOGIN_FAILED,
+            message: loginResult.reason,
+            metadata: { portalId: portalConnectionMatch.portal.id },
+          });
+          if (portalConnectionMatch.connection) {
+            await prisma.userPortalConnection.update({
+              where: { id: portalConnectionMatch.connection.id },
+              data: { status: "FAILED", lastError: loginResult.reason },
+            });
+          }
+          throw new ApplyError("LOGIN_FAILED", loginResult.reason);
+        }
+
+        if (portalConnectionMatch.connection) {
+          await prisma.userPortalConnection.update({
+            where: { id: portalConnectionMatch.connection.id },
+            data: { status: "CONNECTED", lastVerifiedAt: new Date(), lastError: null },
+          });
+        }
+        await auditEvent({
+          userId,
+          applicationId,
+          type: AUDIT.PREPARE_PORTAL_LOGIN_SUCCESS,
+          metadata: { portalId: portalConnectionMatch.portal.id, status: loginResult.status },
+        });
+
+        resolvedUrl = await navigateToApplicationForm(stagehand);
+        await prisma.application.update({
+          where: { id: applicationId },
+          data: { resolvedApplicationUrl: resolvedUrl },
+        });
+      } else if (passwordPortal) {
+        throw new ApplyError(
+          "PORTAL_CONNECTION_REQUIRED",
+          "This portal requires login credentials. Connect it in Settings → Portals."
+        );
+      }
 
       // 6. Check for CAPTCHA / OTP challenge — v3: extract(string, zodSchema)
       const interceptionCheck = await stagehand.extract(

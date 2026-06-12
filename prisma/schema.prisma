@@ -29,6 +29,7 @@ model User {
   contacts             Contact[]
   followUps            FollowUp[]
   claudeJobs           ClaudeJob[]
+  createdPortals       Portal[] @relation("UserCreatedPortals")
   portalConnections    UserPortalConnection[]
   automationSessions   ApplicationAutomationSession[]
 }
@@ -440,10 +441,14 @@ model Portal {
   domainPatterns String[]               // e.g. ["stepstone.de", "greenhouse.io"]
   authStrategy   PortalAuthStrategy
   isActive       Boolean                @default(true)
+  createdByUserId String?
+  createdByUser   User?                 @relation("UserCreatedPortals", fields: [createdByUserId], references: [id], onDelete: Cascade)
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
 
   connections    UserPortalConnection[]
+
+  @@index([createdByUserId])
 }
 
 enum PortalAuthStrategy {
@@ -460,6 +465,8 @@ model UserPortalConnection {
   portalId       String
   portal         Portal                 @relation(fields: [portalId], references: [id], onDelete: Cascade)
   status         PortalConnectionStatus @default(DISCONNECTED)
+  username       String?
+  loginUrl       String?
   credentialsEnc String?                @db.Text  // AES-256-GCM encrypted JSON
   lastVerifiedAt DateTime?
   lastError      String?

@@ -9,6 +9,9 @@ export type ApplyErrorCode =
   | "PORTAL_CONNECTION_REQUIRED"
   | "PORTAL_BLOCKED"
   | "LOGIN_REQUIRED"
+  | "LOGIN_FAILED"
+  | "PORTAL_CREDENTIALS_INVALID"
+  | "PORTAL_VERIFICATION_REQUIRED"
   | "OTP_REQUIRED"
   | "CAPTCHA_REQUIRED"
   | "FORM_NOT_FOUND"
@@ -38,6 +41,9 @@ export const ERROR_MESSAGES: Record<ApplyErrorCode, string> = {
   PORTAL_CONNECTION_REQUIRED: "This portal requires login credentials. Connect it in Settings → Portals.",
   PORTAL_BLOCKED: "This portal does not support automated applications.",
   LOGIN_REQUIRED: "Portal login is required. Please connect this portal in Settings.",
+  LOGIN_FAILED: "Portal login failed. Check the saved credentials in Settings → Portals.",
+  PORTAL_CREDENTIALS_INVALID: "Saved portal credentials could not be used. Re-enter them in Settings → Portals.",
+  PORTAL_VERIFICATION_REQUIRED: "Portal verification is required. Complete it in the browser session.",
   OTP_REQUIRED: "A one-time password is required. Check the browser frame to complete verification.",
   CAPTCHA_REQUIRED: "A CAPTCHA challenge was detected. Please solve it in the browser frame.",
   FORM_NOT_FOUND: "Could not find an application form on this page.",
