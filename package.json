@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "auto-apply:worker": "tsx auto-apply-worker/src/server.ts",
+    "auto-apply:worker:typecheck": "tsc --noEmit --project auto-apply-worker/tsconfig.json"
   },
   "prisma": {
     "seed": "npx tsx prisma/seed.ts"
@@ -14,7 +16,7 @@
   "dependencies": {
     "@ai-sdk/google": "^3.0.80",
     "@anthropic-ai/sdk": "^0.88.0",
-    "@browserbasehq/stagehand": "^3.5.0",
+    "@google/genai": "^2.8.0",
     "@prisma/adapter-pg": "^7.7.0",
     "@prisma/client": "^7.7.0",
     "@radix-ui/react-dialog": "^1.1.15",
@@ -33,6 +35,7 @@
     "diff": "^9.0.0",
     "docx": "^9.6.1",
     "docx-preview": "^0.3.7",
+    "dotenv": "^17.4.2",
     "fast-xml-parser": "^5.5.12",
     "framer-motion": "^12.38.0",
     "inngest": "^4.5.1",
@@ -44,6 +47,8 @@
     "pdf-lib": "^1.17.1",
     "pdf-parse": "^1.1.1",
     "pg": "^8.20.0",
+    "pino": "^10.3.1",
+    "playwright": "^1.60.0",
     "prisma": "^7.7.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -62,6 +67,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.3",
     "tailwindcss": "^4",
+    "tsx": "^4.22.4",
     "typescript": "^5"
   }
 }

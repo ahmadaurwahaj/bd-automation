@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { maskFieldValue } from "@/lib/apply/candidate-payload";
+import { inspectLocalPlaywrightSession } from "@/lib/apply/local-playwright-worker-client";
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -44,6 +45,7 @@ export async function GET(req: NextRequest) {
           expiresAt: true,
           lastErrorCode: true,
           lastErrorMessage: true,
+          provider: true,
         },
       },
     },
@@ -78,6 +80,56 @@ export async function GET(req: NextRequest) {
       }),
     ]);
     automationSession.status = "EXPIRED";
+  }
+
+  if (
+    automationSession &&
+    automationSession.provider === "local-playwright" &&
+    application.status === "SUBMITTING" &&
+    automationSession.status === "SUBMITTING"
+  ) {
+    const inspected = await inspectLocalPlaywrightSession({
+      applicationId: application.id,
+      automationSessionId: automationSession.id,
+      mode: "submit",
+    });
+
+    if (inspected.status === "SUBMITTED") {
+      const now = new Date();
+      const confirmationRef = inspected.confirmationRef ?? `APP-${Date.now()}`;
+      await Promise.all([
+        prisma.application.update({
+          where: { id: application.id },
+          data: {
+            status: "SUBMITTED",
+            confirmationRef,
+            submittedAt: now,
+            errorMessage: null,
+          },
+        }),
+        prisma.applicationAutomationSession.update({
+          where: { id: automationSession.id },
+          data: {
+            status: "SUBMITTED",
+            currentStep: "Submitted",
+            lastErrorCode: null,
+            lastErrorMessage: null,
+          },
+        }),
+        prisma.job.update({
+          where: { id: application.jobId },
+          data: { status: "APPLIED", appliedAt: now },
+        }),
+      ]);
+
+      application.status = "SUBMITTED";
+      application.confirmationRef = confirmationRef;
+      application.errorMessage = null;
+      automationSession.status = "SUBMITTED";
+      automationSession.currentStep = "Submitted";
+      automationSession.lastErrorCode = null;
+      automationSession.lastErrorMessage = null;
+    }
   }
 
   // Mask sensitive values in field summary before returning to client

@@ -35,8 +35,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  // 2. Verify status allows submission
-  const allowedStatuses = ["READY_FOR_REVIEW", "EXPIRED"] as const;
+  // 2. Verify status allows submission. NEEDS_USER_INPUT is allowed because
+  // the user may have manually completed missing fields in the live browser.
+  const allowedStatuses = ["READY_FOR_REVIEW", "NEEDS_USER_INPUT", "EXPIRED"] as const;
   if (!allowedStatuses.includes(application.status as typeof allowedStatuses[number])) {
     return NextResponse.json(
       { error: "Application is not ready for submission", status: application.status },
@@ -44,11 +45,18 @@ export async function POST(req: Request) {
     );
   }
 
-  // 3. Record user consent (required before submit job will execute)
-  await prisma.application.update({
-    where: { id: applicationId },
-    data: { consentConfirmedAt: new Date() },
-  });
+  // 3. Record user consent and move state immediately so polling waits for
+  // the submit worker instead of reopening the manual-input review modal.
+  await Promise.all([
+    prisma.application.update({
+      where: { id: applicationId },
+      data: { consentConfirmedAt: new Date(), status: "SUBMITTING" },
+    }),
+    prisma.applicationAutomationSession.updateMany({
+      where: { id: automationSessionId, applicationId, userId },
+      data: { status: "SUBMITTING", currentStep: "Starting submission" },
+    }),
+  ]);
 
   // 4. Enqueue submit job
   await inngest.send({

@@ -4,7 +4,6 @@
 
 export type ApplyErrorCode =
   | "MISSING_GEMINI_KEY"
-  | "MISSING_BROWSERBASE_KEY"
   | "MISSING_TAILORED_CV"
   | "PORTAL_CONNECTION_REQUIRED"
   | "PORTAL_BLOCKED"
@@ -36,7 +35,6 @@ export function toErrorCode(err: unknown): ApplyErrorCode {
 
 export const ERROR_MESSAGES: Record<ApplyErrorCode, string> = {
   MISSING_GEMINI_KEY: "No Gemini API key found. Add one in Settings → API Keys.",
-  MISSING_BROWSERBASE_KEY: "No Browserbase API key found. Add BROWSERBASE_API_KEY before running auto-apply.",
   MISSING_TAILORED_CV: "No tailored CV found for this job. Craft your CV first.",
   PORTAL_CONNECTION_REQUIRED: "This portal requires login credentials. Connect it in Settings → Portals.",
   PORTAL_BLOCKED: "This portal does not support automated applications.",

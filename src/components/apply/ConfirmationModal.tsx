@@ -33,6 +33,11 @@ export function ConfirmationModal({
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const screenshotSrc = screenshot?.startsWith("data:")
+    ? screenshot
+    : screenshot
+      ? `data:image/png;base64,${screenshot}`
+      : null;
 
   async function handleConfirm() {
     setSubmitting(true);
@@ -101,9 +106,9 @@ export function ConfirmationModal({
             <p className="text-xs font-mono uppercase tracking-widest mb-3" style={{ color: "var(--muted)" }}>
               Form Preview
             </p>
-            {screenshot ? (
+            {screenshotSrc ? (
               <Image
-                src={`data:image/png;base64,${screenshot}`}
+                src={screenshotSrc}
                 alt="Form screenshot"
                 width={900}
                 height={600}

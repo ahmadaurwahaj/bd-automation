@@ -1,17 +1,11 @@
 // src/lib/apply/jobs/submit-application-job.ts
-// Inngest background function: resumes browser session and submits the application.
-// Uses Stagehand v3 API: act(string), extract(string, zodSchema), context.pages()[0].
+// Inngest background function: asks the local Playwright worker to submit the reviewed application.
 
-import { z } from "zod";
 import { inngest } from "@/lib/inngest/client";
 import { prisma } from "@/lib/db";
-import { createStagehandInstance } from "@/lib/apply/stagehand-client";
 import { auditEvent, AUDIT } from "@/lib/apply/audit";
 import { ApplyError, toErrorCode, ERROR_MESSAGES } from "@/lib/apply/errors";
-import {
-  isLocalStagehandEnv,
-  takeLocalStagehandSession,
-} from "@/lib/apply/local-session-store";
+import { submitWithLocalPlaywright } from "@/lib/apply/local-playwright-worker-client";
 
 export type SubmitEventData = {
   applicationId: string;
@@ -46,126 +40,42 @@ export const submitApplicationJob = inngest.createFunction(
       ]);
     }
 
-    let stagehand: Awaited<ReturnType<typeof createStagehandInstance>> | null = null;
-
     try {
-      // 1. Safety check: consent must be confirmed
       const application = await prisma.application.findUnique({
         where: { id: applicationId },
-        select: {
-          consentConfirmedAt: true,
-          resolvedApplicationUrl: true,
-          formFieldsSummary: true,
-        },
+        select: { consentConfirmedAt: true },
       });
 
       if (!application?.consentConfirmedAt) {
         throw new ApplyError("SUBMIT_FAILED", "User consent not confirmed. Submit rejected.");
       }
 
-      const automationSession = await prisma.applicationAutomationSession.findUnique({
-        where: { id: automationSessionId },
-        select: {
-          browserbaseSessionId: true,
-          status: true,
-          expiresAt: true,
-          resolvedUrl: true,
-        },
-      });
-
       await auditEvent({ userId, applicationId, type: AUDIT.SUBMIT_STARTED });
 
-      await prisma.applicationAutomationSession.update({
-        where: { id: automationSessionId },
-        data: { status: "SUBMITTING", currentStep: "Starting submission" },
-      });
-      await prisma.application.update({
-        where: { id: applicationId },
-        data: { status: "SUBMITTING" },
-      });
+      await Promise.all([
+        prisma.applicationAutomationSession.update({
+          where: { id: automationSessionId },
+          data: { status: "SUBMITTING", currentStep: "Starting submission" },
+        }),
+        prisma.application.update({
+          where: { id: applicationId },
+          data: { status: "SUBMITTING" },
+        }),
+      ]);
 
-      // 2. Check session expiry
-      const sessionExpired =
-        !automationSession ||
-        automationSession.status === "EXPIRED" ||
-        new Date(automationSession.expiresAt) < new Date();
-
-      if (isLocalStagehandEnv() && !sessionExpired) {
-        stagehand = takeLocalStagehandSession(automationSessionId);
-        if (!stagehand) {
-          throw new ApplyError(
-            "SESSION_EXPIRED",
-            "The local browser session expired. Prepare the application again."
-          );
-        }
-      } else if (sessionExpired) {
-        // Fresh session — navigate directly to resolved URL
-        stagehand = await createStagehandInstance({ userId });
-        const resolvedUrl =
-          automationSession?.resolvedUrl ?? application.resolvedApplicationUrl;
-        if (!resolvedUrl) {
-          throw new ApplyError("SUBMIT_FAILED", "No resolved application URL available.");
-        }
-        const page = stagehand.context.pages()[0];
-        await page.goto(resolvedUrl, { waitUntil: "networkidle" });
-      } else {
-        // Resume existing Browserbase session
-        stagehand = await createStagehandInstance({
-          userId,
-          browserbaseSessionId: automationSession?.browserbaseSessionId ?? undefined,
-        });
-      }
-
-      await prisma.applicationAutomationSession.update({
-        where: { id: automationSessionId },
-        data: { currentStep: "Locating submit button", lastHeartbeatAt: new Date() },
+      const workerResult = await submitWithLocalPlaywright({
+        applicationId,
+        automationSessionId,
       });
 
-      // 3. Submit — v3: act takes a plain string
-      await stagehand.act(
-        "Click the final submit or send application button. " +
-          "This is the main form submission action, not a save draft or preview button."
-      );
-
-      // 4. Wait for post-submit state. Some job portals keep long-polling or
-      // analytics requests open, so networkidle is not reliable enough to make
-      // submission fail by itself.
-      const page = stagehand.context.pages()[0];
-      try {
-        await page.waitForLoadState("networkidle", 15_000);
-      } catch (error) {
-        console.warn("[apply.submit] networkidle wait timed out after submit; continuing to inspect page", error);
-        await page.waitForTimeout(2_000);
+      if (workerResult.status !== "SUBMITTED") {
+        throw new ApplyError(
+          workerResult.errorCode === "SESSION_EXPIRED" ? "SESSION_EXPIRED" : "SUBMIT_FAILED",
+          workerResult.errorMessage ?? "The local Playwright worker could not submit this application."
+        );
       }
 
-      // 5. Extract confirmation — v3: extract(string, zodSchema)
-      const confirmationData = await stagehand.extract(
-        "Determine whether the application was submitted successfully or the page is showing validation errors. " +
-          "Return submitted=true only if there is a confirmation, success message, thank-you message, or application received message. " +
-          "Return submitted=false if the form is still visible with missing required field errors. " +
-          "Return confirmationRef as a reference number or short confirmation message when available. " +
-          "Return errors as the visible validation errors if submission did not complete.",
-        z.object({
-          submitted: z.boolean(),
-          confirmationRef: z.string().optional(),
-          message: z.string().optional(),
-          errors: z.array(z.string()).optional(),
-        })
-      );
-
-      if (!confirmationData?.submitted) {
-        const errorText = confirmationData?.errors?.length
-          ? confirmationData.errors.join("; ")
-          : confirmationData?.message ?? "The portal did not show a submission confirmation.";
-        throw new ApplyError("SUBMIT_FAILED", errorText);
-      }
-
-      const confirmationRef =
-        confirmationData.confirmationRef ??
-        confirmationData.message ??
-        `APP-${Date.now()}`;
-
-      // 6. Mark everything submitted
+      const confirmationRef = workerResult.confirmationRef ?? `APP-${Date.now()}`;
       const now = new Date();
       await Promise.all([
         prisma.application.update({
@@ -174,12 +84,17 @@ export const submitApplicationJob = inngest.createFunction(
             status: "SUBMITTED",
             confirmationRef,
             submittedAt: now,
-            stagehandSessionId: null,
+            errorMessage: null,
           },
         }),
         prisma.applicationAutomationSession.update({
           where: { id: automationSessionId },
-          data: { status: "SUBMITTED", currentStep: "Submitted" },
+          data: {
+            status: "SUBMITTED",
+            currentStep: "Submitted",
+            lastErrorCode: null,
+            lastErrorMessage: null,
+          },
         }),
         prisma.job.update({
           where: { id: jobId },
@@ -187,7 +102,6 @@ export const submitApplicationJob = inngest.createFunction(
         }),
       ]);
 
-      // 7. Auto-create follow-up
       const job = await prisma.job.findUnique({
         where: { id: jobId },
         select: { followUpDays: true },
@@ -223,14 +137,6 @@ export const submitApplicationJob = inngest.createFunction(
         return { status: "FAILED", code, message };
       }
       throw err;
-    } finally {
-      if (stagehand) {
-        try {
-          await stagehand.close();
-        } catch {
-          // ignore
-        }
-      }
     }
   }
 );

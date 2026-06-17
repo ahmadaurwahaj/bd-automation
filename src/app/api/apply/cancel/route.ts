@@ -4,7 +4,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { closeLocalStagehandSession } from "@/lib/apply/local-session-store";
+import { cancelLocalPlaywrightSession } from "@/lib/apply/local-playwright-worker-client";
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     // Reset application to CANCELLED
     prisma.application.update({
       where: { id: applicationId },
-      data: { status: "CANCELLED", stagehandSessionId: null },
+      data: { status: "CANCELLED" },
     }),
     // Reset job status
     prisma.job.update({
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
 
   // Mark automation session cancelled
   if (automationSessionId) {
-    updates.push(closeLocalStagehandSession(automationSessionId));
+    updates.push(cancelLocalPlaywrightSession({ applicationId, automationSessionId }));
 
     updates.push(
       prisma.applicationAutomationSession.update({
@@ -56,23 +56,6 @@ export async function POST(req: Request) {
       })
     );
 
-    // Attempt to close Browserbase session via API if browserbaseSessionId exists
-    const automationSession = await prisma.applicationAutomationSession.findUnique({
-      where: { id: automationSessionId },
-      select: { browserbaseSessionId: true },
-    });
-
-    if (automationSession?.browserbaseSessionId && process.env.BROWSERBASE_API_KEY) {
-      updates.push(
-        fetch(
-          `https://www.browserbase.com/v1/sessions/${automationSession.browserbaseSessionId}`,
-          {
-            method: "DELETE",
-            headers: { "x-bb-api-key": process.env.BROWSERBASE_API_KEY },
-          }
-        ).catch((err) => console.error("[cancel] Browserbase session close failed:", err))
-      );
-    }
   }
 
   await Promise.allSettled(updates);

@@ -46,6 +46,7 @@ export function ApplyButton({ jobId, hasTailoredCV, jobStatus }: ApplyButtonProp
   const [pollData, setPollData] = useState<PollData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const prepareRequestInFlightRef = useRef(false);
 
   const isDisabled = !hasTailoredCV || stage === "submitted" || stage === "preparing" || stage === "reviewing" || stage === "submitting";
 
@@ -74,11 +75,14 @@ export function ApplyButton({ jobId, hasTailoredCV, jobStatus }: ApplyButtonProp
           setStage("submitted");
         } else if (data.status === "FAILED" || data.status === "EXPIRED" || data.status === "CANCELLED") {
           stopPolling();
+          prepareRequestInFlightRef.current = false;
           setError(data.error ?? "Automation failed. Please try again.");
           setStage("failed");
         } else if (data.status === "NEEDS_USER_INPUT") {
           stopPolling();
-          // Keep in "preparing" — user sees the live session link
+          prepareRequestInFlightRef.current = false;
+          setError(data.error ?? "Manual input is needed before continuing.");
+          setStage("reviewing");
         }
       } catch {
         // network hiccup — keep polling
@@ -91,6 +95,8 @@ export function ApplyButton({ jobId, hasTailoredCV, jobStatus }: ApplyButtonProp
 
   // --- Handlers ---
   async function handleApply() {
+    if (isDisabled || prepareRequestInFlightRef.current) return;
+    prepareRequestInFlightRef.current = true;
     console.log("[ApplyButton] handleApply fired", { jobId, hasTailoredCV, stage });
     setError(null);
     setStage("preparing");
@@ -113,6 +119,7 @@ export function ApplyButton({ jobId, hasTailoredCV, jobStatus }: ApplyButtonProp
       startPolling(data.applicationId);
     } catch (e: unknown) {
       console.error("[ApplyButton] handleApply error", e);
+      prepareRequestInFlightRef.current = false;
       setError(e instanceof Error ? e.message : "Preparation failed");
       setStage("failed");
     }
@@ -134,6 +141,7 @@ export function ApplyButton({ jobId, hasTailoredCV, jobStatus }: ApplyButtonProp
       }).catch(() => null);
     }
     setPollData(null);
+    prepareRequestInFlightRef.current = false;
     setStage("idle");
   }
 
@@ -161,7 +169,7 @@ export function ApplyButton({ jobId, hasTailoredCV, jobStatus }: ApplyButtonProp
     <div className="flex flex-col gap-2">
       <button
         id="apply-btn"
-        onClick={() => { console.log("[ApplyButton] button clicked, isDisabled:", isDisabled, "stage:", stage); handleApply(); }}
+        onClick={() => { console.log("[ApplyButton] button clicked, isDisabled:", isDisabled, "stage:", stage); void handleApply(); }}
         disabled={isDisabled}
         title={!hasTailoredCV ? "Export your tailored CV first" : undefined}
         style={{

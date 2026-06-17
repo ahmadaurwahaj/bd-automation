@@ -31,7 +31,7 @@ const PROVIDERS: Array<{
   {
     id: "gemini",
     label: "Gemini",
-    description: "Used for Gemini CV crafting and Stagehand automation when selected.",
+    description: "Used for Gemini CV crafting and local Playwright auto-apply.",
     placeholder: "Paste Gemini API key",
   },
 ];

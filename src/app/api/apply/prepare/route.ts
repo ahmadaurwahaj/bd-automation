@@ -6,10 +6,18 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { inngest } from "@/lib/inngest/client";
-import { validateStagehandEnvironment } from "@/lib/apply/stagehand-client";
+import { expireStaleApplicationSessions } from "@/lib/apply/session-cleanup";
+import type { AutomationSessionStatus } from "@/generated/prisma";
 
 const MAX_ACTIVE_SESSIONS = 3;
 const MAX_PREPARES_PER_HOUR = 100;
+const ACTIVE_AUTOMATION_STATUSES: AutomationSessionStatus[] = [
+  "STARTING",
+  "RUNNING",
+  "NEEDS_USER_INPUT",
+  "READY_FOR_REVIEW",
+  "SUBMITTING",
+];
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -39,20 +47,13 @@ export async function POST(req: Request) {
     );
   }
 
-  // 3. Validate Stagehand environment before spawning a browser.
-  const stagehandConfigError = validateStagehandEnvironment();
-  if (stagehandConfigError) {
-    return NextResponse.json(
-      { error: stagehandConfigError.code, message: stagehandConfigError.message },
-      { status: 400 }
-    );
-  }
+  await expireStaleApplicationSessions(userId);
 
   // 4. Rate limit: max active sessions
   const activeSessions = await prisma.applicationAutomationSession.count({
     where: {
       userId,
-      status: { in: ["STARTING", "RUNNING", "NEEDS_USER_INPUT", "READY_FOR_REVIEW", "SUBMITTING"] },
+      status: { in: ACTIVE_AUTOMATION_STATUSES },
     },
   });
   if (activeSessions >= MAX_ACTIVE_SESSIONS) {
@@ -84,14 +85,43 @@ export async function POST(req: Request) {
     update: { status: "PREPARING", cvId: tailoredCV.id, errorMessage: null },
   });
 
+  const existingActiveSession = await prisma.applicationAutomationSession.findFirst({
+    where: {
+      userId,
+      applicationId: application.id,
+      status: { in: ACTIVE_AUTOMATION_STATUSES },
+      expiresAt: { gt: new Date() },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  if (existingActiveSession) {
+    return NextResponse.json({
+      applicationId: application.id,
+      automationSessionId: existingActiveSession.id,
+      status: application.status,
+    });
+  }
+
   // 7. Create automation session (10-minute TTL)
   const automationSession = await prisma.applicationAutomationSession.create({
     data: {
       userId,
       applicationId: application.id,
       status: "STARTING",
+      provider: "local-playwright",
       expiresAt: new Date(Date.now() + 10 * 60 * 1000),
     },
+  });
+
+  await prisma.applicationAutomationSession.updateMany({
+    where: {
+      userId,
+      applicationId: application.id,
+      id: { not: automationSession.id },
+      status: { in: ACTIVE_AUTOMATION_STATUSES },
+    },
+    data: { status: "CANCELLED" },
   });
 
   // 8. Enqueue background job — returns immediately. Keep the job in CV_READY

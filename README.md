@@ -30,33 +30,53 @@ GEMINI_API_KEY="replace-with-gemini-key"
 GEMINI_JOB_EXTRACT_MODEL="gemini-3.1-flash-lite"
 GEMINI_JOB_SCORING_MODEL="gemini-3.1-flash-lite"
 
-# Stagehand + Browserbase — automated applications (cloud browser + Model Gateway)
-STAGEHAND_ENV="BROWSERBASE"
-STAGEHAND_MODEL="google/gemini-3.1-flash-lite"
-BROWSERBASE_API_KEY="replace-with-browserbase-api-key"
-BROWSERBASE_PROJECT_ID="replace-with-browserbase-project-id"
+# Auto-apply — local Gemini + Playwright worker
+AUTO_APPLY_WORKER_URL="http://localhost:4100"
+AUTO_APPLY_WORKER_TOKEN="replace-with-worker-token"
+AUTO_APPLY_WORKER_PORT="4100"
+AUTO_APPLY_MODEL="gemini-3.1-flash-lite"
+AUTO_APPLY_HEADLESS="false"
+AUTO_APPLY_MAX_STEPS="60"
+AUTO_APPLY_STEP_TIMEOUT_MS="20000"
+AUTO_APPLY_REVIEW_TTL_MINUTES="10"
 
-# Inngest — background job queue (get keys from https://app.inngest.com)
+# Inngest — background job queue
+# Optional for local development when using `inngest-cli dev`.
+# Required when using Inngest Cloud.
 INNGEST_EVENT_KEY="replace-with-inngest-event-key"
 INNGEST_SIGNING_KEY="replace-with-inngest-signing-key"
 ```
 
-3. Start PostgreSQL and make sure the database in `DATABASE_URL` exists.
+`AUTO_APPLY_WORKER_TOKEN` is not issued by a third-party service. It is a shared secret between the Next.js app and the local worker. Generate any strong random value and use the same value in both processes:
 
-4. Apply migrations and generate the Prisma client:
+```bash
+openssl rand -hex 32
+```
+
+For local visible browser automation, keep `AUTO_APPLY_HEADLESS="false"`. Set it to `"true"` only when you want the worker to run without opening a browser window.
+
+3. Install the Playwright browser if it is not already installed:
+
+```bash
+npx playwright install chromium
+```
+
+4. Start PostgreSQL and make sure the database in `DATABASE_URL` exists.
+
+5. Apply migrations and generate the Prisma client:
 
 ```bash
 npx prisma migrate dev
 npx prisma generate
 ```
 
-5. Seed the development user/profile:
+6. Seed the development user/profile:
 
 ```bash
 npx prisma db seed
 ```
 
-6. Start the dev servers — two terminals are required:
+7. Start the app, Inngest, and the local worker — three terminals are required:
 
 **Terminal 1 — Next.js app:**
 ```bash
@@ -68,9 +88,16 @@ npm run dev
 npx inngest-cli@latest dev -u http://localhost:3000/api/inngest
 ```
 
-The Inngest CLI connects to your app and runs background jobs (automated applications) locally. No Inngest account needed in development.
+The Inngest CLI connects to your app and runs background jobs locally. No Inngest account is needed in development.
 
-7. Open the app:
+**Terminal 3 — local auto-apply worker:**
+```bash
+npm run auto-apply:worker
+```
+
+The worker listens on `AUTO_APPLY_WORKER_PORT` and opens Playwright browser sessions only when the app sends an auto-apply prepare request. The Next.js app reaches it through `AUTO_APPLY_WORKER_URL`, and both sides must use the same `AUTO_APPLY_WORKER_TOKEN` when the token is set.
+
+8. Open the app:
 
 ```text
 http://localhost:3000
@@ -141,6 +168,8 @@ npm run build
 npx prisma migrate dev
 npx prisma generate
 npx prisma db seed
+npm run auto-apply:worker
+npm run auto-apply:worker:typecheck
 ```
 
 Extension commands:
